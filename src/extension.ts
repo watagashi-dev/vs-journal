@@ -1234,10 +1234,17 @@ export async function activate(context: vscode.ExtensionContext) {
 
             if (!filePath) {
                 const editor = vscode.window.activeTextEditor;
-                if (editor && isJournalFile(editor.document)) {
-                    filePath = editor.document.uri.fsPath;
-                    const lineCount = editor.selection.active.line;
-                    setCursorLine(filePath, lineCount);
+                if (editor) {
+                    if (isJournalFile(editor.document)) {
+                        filePath = editor.document.uri.fsPath;
+                        const lineCount = editor.selection.active.line;
+                        setCursorLine(filePath, lineCount);
+                    }
+                    else {
+                        vscode.window.showWarningMessage(
+                            vscode.l10n.t('This file is not in the VS Journal directory. Preview is unavailable.')
+                        );
+                    }
                 }
             }
             else {

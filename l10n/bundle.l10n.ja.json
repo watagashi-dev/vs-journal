@@ -25,6 +25,7 @@
   "No tags found": "タグが見つかりません",
   "Failed to open directory.": "フォルダーを開けませんでした。",
   "Failed to open file.": "ファイルを開けませんでした。",
+  "This file is not in the VS Journal directory. Preview is unavailable.": "このファイルは VS Journal の対象ではないため、プレビューできません。",
   "Unsupported path type.": "サポートされていないパスです。",
   "File or directory not found.": "ファイルまたはフォルダーが見つかりません。",
   "Unable to resolve relative path.": "相対パスを解決できませんでした。",
