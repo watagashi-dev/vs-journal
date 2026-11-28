@@ -22,7 +22,8 @@ import {
     setExtensionContext, setCurrentDocument,
     getCurrentPanel,
     notifyThemeChanged, disposePreviewPanel,
-    requestSyncScroll
+    requestSyncScroll, schedulePreviewRefresh,
+    cancelScheduledPreviewRefresh
 } from './preview/previewPanel';
 import { shouldShowCompletionMultiLine, getCurrentTagAtCursor } from './services/tagLogic';
 import {
@@ -1269,7 +1270,9 @@ export async function activate(context: vscode.ExtensionContext) {
                 setPreviewState(panel, {
                     files: check.limitedFiles,
                     context,
-                    highlight
+                    highlight,
+                    limitExceeded: check.limitExceeded,
+                    message: check.message
                 });
                 await updatePreviewPanel(panel, check.limitedFiles, {
                     limitExceeded: check.limitExceeded,
@@ -1311,7 +1314,9 @@ export async function activate(context: vscode.ExtensionContext) {
                 setPreviewState(panel, {
                     files: check.limitedFiles,
                     context,
-                    highlight
+                    highlight,
+                    limitExceeded: check.limitExceeded,
+                    message: check.message
                 });
                 await updatePreviewPanel(panel, check.limitedFiles, {
                     limitExceeded: check.limitExceeded,
@@ -1603,10 +1608,14 @@ export async function activate(context: vscode.ExtensionContext) {
             if (!isJournalFile(document)) {
                 return;
             }
+            const panel = getCurrentPanel();
+            if (panel) {
+                cancelScheduledPreviewRefresh(panel, document.uri.fsPath);
+            }
+
             updateSingleFile(document.uri.fsPath);
             rebuildTree();
 
-            const panel = getCurrentPanel();
             if (!panel) { return; }
 
             const state = getPreviewState(panel);
@@ -1622,7 +1631,9 @@ export async function activate(context: vscode.ExtensionContext) {
             setPreviewState(panel, {
                 files: check.limitedFiles,
                 context: state.context,
-                highlight: state.highlight
+                highlight: state.highlight,
+                limitExceeded: check.limitExceeded,
+                message: check.message
             });
             await updatePreviewPanel(panel, check.limitedFiles, {
                 limitExceeded: check.limitExceeded,
@@ -1633,6 +1644,11 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.workspace.onDidChangeTextDocument(event => {
             if (!isJournalFile(event.document)) { return; }
             scheduleAutoSave(event.document);
+
+            const panel = getCurrentPanel();
+            if (panel?.visible) {
+                schedulePreviewRefresh(panel, event.document.uri.fsPath);
+            }
         }),
 
         vscode.workspace.onDidCloseTextDocument(document => {

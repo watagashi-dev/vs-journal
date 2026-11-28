@@ -42,6 +42,18 @@ type PreviewSyncState = {
     pendingScroll?: ScrollTarget;
 };
 
+type PreviewPanelState = {
+    files: FileMeta[];
+    context?: PreviewContext;
+    highlight?: {
+        keyword: string;
+        className: string;
+    };
+    virtualTagSession?: VirtualTagSession;
+    limitExceeded?: boolean;
+    message?: string;
+};
+
 // =========================================
 // Virtual Tag Session (new unified state)
 // =========================================
@@ -52,19 +64,13 @@ export type VirtualTagMatch = {
     end: number;
 };
 
-const previewStateMap = new Map<
-    vscode.WebviewPanel,
-    {
-        files: FileMeta[];
-        context?: PreviewContext;
-        highlight?: {
-            keyword: string;
-            className: string;
-        }
-        virtualTagSession?: VirtualTagSession;
-    }
->();
+const previewStateMap = new Map<vscode.WebviewPanel, PreviewPanelState>();
 const previewSyncStateMap = new WeakMap<vscode.WebviewPanel, PreviewSyncState>();
+const previewUpdateTimers = new WeakMap<
+    vscode.WebviewPanel,
+    Map<string, NodeJS.Timeout>
+>();
+const previewUpdateDelayMs = 150;
 
 function getPreviewSyncState(panel: vscode.WebviewPanel): PreviewSyncState {
     let state = previewSyncStateMap.get(panel);
@@ -79,25 +85,91 @@ function getPreviewSyncState(panel: vscode.WebviewPanel): PreviewSyncState {
 
 export function setPreviewState(
     panel: vscode.WebviewPanel,
-    state: {
-        files: FileMeta[];
-        context?: PreviewContext;
-        highlight?: { keyword: string, className: string };
-        virtualTagSession?: VirtualTagSession;
-    }
+    state: PreviewPanelState
 ) {
     previewStateMap.set(panel, state);
 }
 
 export function getPreviewState(
     panel: vscode.WebviewPanel
-): {
-    files: FileMeta[];
-    context?: PreviewContext;
-    highlight?: { keyword: string, className: string };
-    virtualTagSession?: VirtualTagSession;
-} | undefined {
+): PreviewPanelState | undefined {
     return previewStateMap.get(panel);
+}
+
+function getPreviewUpdateTimerMap(
+    panel: vscode.WebviewPanel
+): Map<string, NodeJS.Timeout> {
+    let timers = previewUpdateTimers.get(panel);
+
+    if (!timers) {
+        timers = new Map<string, NodeJS.Timeout>();
+        previewUpdateTimers.set(panel, timers);
+    }
+
+    return timers;
+}
+
+export function cancelScheduledPreviewRefresh(
+    panel: vscode.WebviewPanel,
+    filePath: string
+) {
+    const timers = previewUpdateTimers.get(panel);
+    const key = filePathToKey(filePath);
+    const timer = timers?.get(key);
+
+    if (timer) {
+        clearTimeout(timer);
+        timers?.delete(key);
+    }
+}
+
+export function schedulePreviewRefresh(
+    panel: vscode.WebviewPanel,
+    filePath: string
+) {
+    if (!panel.visible) {
+        return;
+    }
+
+    const key = filePathToKey(filePath);
+    const state = getPreviewState(panel);
+
+    if (
+        !state ||
+        !state.files.some(file => filePathToKey(file.filePath) === key)
+    ) {
+        return;
+    }
+
+    const timers = getPreviewUpdateTimerMap(panel);
+    const previousTimer = timers.get(key);
+
+    if (previousTimer) {
+        clearTimeout(previousTimer);
+    }
+
+    const timer = setTimeout(() => {
+        timers.delete(key);
+
+        if (!panel.visible) {
+            return;
+        }
+
+        const latestState = getPreviewState(panel);
+        if (
+            !latestState ||
+            !latestState.files.some(file => filePathToKey(file.filePath) === key)
+        ) {
+            return;
+        }
+
+        void updatePreviewPanel(panel, latestState.files, {
+            limitExceeded: latestState.limitExceeded,
+            message: latestState.message
+        });
+    }, previewUpdateDelayMs);
+
+    timers.set(key, timer);
 }
 
 export function getCurrentPanel(): vscode.WebviewPanel | undefined {
@@ -237,6 +309,9 @@ export function ensurePreviewPanel(
 
     currentPanel.onDidDispose(() => {
         previewStateMap.delete(currentPanel!);
+        const timers = previewUpdateTimers.get(currentPanel!);
+        timers?.forEach(timer => clearTimeout(timer));
+        timers?.clear();
         currentPanel = undefined;
         currentDocument = undefined;
     });
@@ -244,6 +319,16 @@ export function ensurePreviewPanel(
     currentPanel.onDidChangeViewState(e => {
         if (!e.webviewPanel.visible) {
             return;
+        }
+
+        if (e.webviewPanel.active) {
+            const state = getPreviewState(e.webviewPanel);
+            if (state) {
+                void updatePreviewPanel(e.webviewPanel, state.files, {
+                    limitExceeded: state.limitExceeded,
+                    message: state.message
+                });
+            }
         }
 
         requestSyncScroll(e.webviewPanel);
@@ -665,6 +750,8 @@ export async function updatePreviewPanel(
 
         const result = await buildHtml(panel, filesToPreview, renderId, {
             ...options,
+            limitExceeded: options?.limitExceeded ?? state?.limitExceeded,
+            message: options?.message ?? state?.message,
             context: state?.context,
             highlight: state?.highlight
         });
@@ -696,6 +783,8 @@ export async function updatePreviewPanel(
         if (state) {
             setPreviewState(panel, {
                 ...state,
+                limitExceeded: options?.limitExceeded ?? state.limitExceeded,
+                message: options?.message ?? state.message,
                 virtualTagSession: result.virtualTagSession
             });
         }

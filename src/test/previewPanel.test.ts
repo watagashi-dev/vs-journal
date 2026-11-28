@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { FileMeta } from '../models/FileMeta';
 import {
+    schedulePreviewRefresh,
     setExtensionContext,
     setPreviewState,
     updatePreviewPanel
@@ -35,6 +36,7 @@ suite('Preview Panel Tests', function () {
         setExtensionContext({ extensionPath } as vscode.ExtensionContext);
         const panel = {
             title: '',
+            visible: true,
             webview: {
                 cspSource: 'vscode-webview://test',
                 html: '',
@@ -60,5 +62,22 @@ suite('Preview Panel Tests', function () {
 
         assert.ok(panel.webview.html.includes('Unsaved preview marker'));
         assert.ok(!panel.webview.html.includes('Saved preview content'));
+
+        const editedContent = '# Updated unsaved preview marker';
+        const followUpEdit = new vscode.WorkspaceEdit();
+        followUpEdit.replace(
+            document.uri,
+            new vscode.Range(
+                document.positionAt(0),
+                document.positionAt(document.getText().length)
+            ),
+            editedContent
+        );
+        await vscode.workspace.applyEdit(followUpEdit);
+        schedulePreviewRefresh(panel, document.uri.fsPath);
+        await new Promise(resolve => setTimeout(resolve, 300));
+
+        assert.ok(panel.webview.html.includes('Updated unsaved preview marker'));
+        assert.ok(!panel.webview.html.includes('Unsaved preview marker'));
     });
 });
