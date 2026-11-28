@@ -1608,6 +1608,8 @@ export async function activate(context: vscode.ExtensionContext) {
             if (!isJournalFile(document)) {
                 return;
             }
+            clearAutoSaveTimer(document.uri.fsPath);
+
             const panel = getCurrentPanel();
             if (panel) {
                 cancelScheduledPreviewRefresh(panel, document.uri.fsPath);
@@ -1653,6 +1655,12 @@ export async function activate(context: vscode.ExtensionContext) {
 
         vscode.workspace.onDidCloseTextDocument(document => {
             clearCursorLine(document.uri.fsPath);
+            clearAutoSaveTimer(document.uri.fsPath);
+
+            const panel = getCurrentPanel();
+            if (panel) {
+                schedulePreviewRefresh(panel, document.uri.fsPath);
+            }
         })
     );
 
@@ -1725,6 +1733,16 @@ export function isJournalFile(document: vscode.TextDocument, absJournalDir?: str
 }
 
 const autoSaveTimers = new Map<string, NodeJS.Timeout>();
+
+function clearAutoSaveTimer(filePath: string) {
+    const timer = autoSaveTimers.get(filePath);
+    if (!timer) {
+        return;
+    }
+
+    clearTimeout(timer);
+    autoSaveTimers.delete(filePath);
+}
 
 function scheduleAutoSave(document: vscode.TextDocument) {
     const delay = vscode.workspace.getConfiguration('vsJournal').get<number>('autoSave') ?? 800;
