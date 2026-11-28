@@ -112,6 +112,14 @@ export function setCurrentDocument(doc: vscode.TextDocument) {
     currentDocument = doc;
 }
 
+export function getTextDocumentContent(filePath: string): string | undefined {
+    const document = vscode.workspace.textDocuments.find(
+        doc => filePathToKey(doc.uri.fsPath) === filePathToKey(filePath)
+    );
+
+    return document?.getText();
+}
+
 export function notifyThemeChanged() {
     if (!currentPanel) {
         return;
@@ -509,10 +517,12 @@ async function buildHtml(
         }
         index++;
 
-        const fileText = await vscode.workspace.fs.readFile(
-            vscode.Uri.file(fileMeta.filePath)
-        );
-        const text = Buffer.from(fileText).toString('utf8');
+        const documentText = getTextDocumentContent(fileMeta.filePath);
+        const text = documentText ?? Buffer.from(
+            await vscode.workspace.fs.readFile(
+                vscode.Uri.file(fileMeta.filePath)
+            )
+        ).toString('utf8');
         const sourceLineLengths = JSON.stringify(
             text.split(/\r?\n/).map(line => line.length)
         );
