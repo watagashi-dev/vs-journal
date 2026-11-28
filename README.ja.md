@@ -256,7 +256,7 @@ const longText = "This is a long line...";
 複数指定:
 
 ```markdown
-![Screenshot|width=400|height=300](image.png)
+![Screenshot|width=400,height=300](image.png)
 ```
 
 ---

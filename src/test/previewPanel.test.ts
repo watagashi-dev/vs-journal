@@ -74,8 +74,7 @@ suite('Preview Panel Tests', function () {
             editedContent
         );
         await vscode.workspace.applyEdit(followUpEdit);
-        schedulePreviewRefresh(panel, document.uri.fsPath);
-        await new Promise(resolve => setTimeout(resolve, 300));
+        await schedulePreviewRefresh(panel, document.uri.fsPath);
 
         assert.ok(panel.webview.html.includes('Updated unsaved preview marker'));
         assert.ok(!panel.webview.html.includes('Unsaved preview marker'));

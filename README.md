@@ -298,7 +298,7 @@ Height:
 Multiple options:
 
 ```markdown
-![Screenshot|width=400|height=300](image.png)
+![Screenshot|width=400,height=300](image.png)
 ```
 
 ---

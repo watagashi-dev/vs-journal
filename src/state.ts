@@ -41,7 +41,7 @@ export function getLastActiveFilePath(): string | undefined {
 
 export function clearCursorLine(filePath: string) {
     // Explicitly remove cursor tracking for a file
-    cursorLineMap.delete(filePath);
+    cursorLineMap.delete(filePathToKey(filePath));
 }
 
 export function resetVirtualTags(): void {

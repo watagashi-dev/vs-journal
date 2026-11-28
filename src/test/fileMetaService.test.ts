@@ -1,5 +1,6 @@
 import * as assert from 'assert';
-import { createFileMeta } from '../services/fileMetaService';
+import * as vscode from 'vscode';
+import { createFileMeta, deleteNote } from '../services/fileMetaService';
 
 function assertTags(actual: string[], expected: string[], label = '') {
     const fmt = (arr: string[]) =>
@@ -183,5 +184,53 @@ inv main(int argc, char *argv[])
         const meta = createFileMeta('test.md', content);
 
         assertTags(meta.tags, ['tag3'], label);
+    });
+});
+
+suite('deleteNote tests', () => {
+    test('uses the trash when the first delete succeeds', async () => {
+        let permanentDeleteCount = 0;
+        const result = await deleteNote(vscode.Uri.file('/notes/note.md'), {
+            moveToTrash: async () => undefined,
+            confirmPermanentDelete: async () => true,
+            deletePermanently: async () => {
+                permanentDeleteCount++;
+            }
+        });
+
+        assert.strictEqual(result, true);
+        assert.strictEqual(permanentDeleteCount, 0);
+    });
+
+    test('does not delete permanently when fallback confirmation is canceled', async () => {
+        let permanentDeleteCount = 0;
+        const result = await deleteNote(vscode.Uri.file('/notes/note.md'), {
+            moveToTrash: async () => {
+                throw new Error('Trash is unavailable');
+            },
+            confirmPermanentDelete: async () => false,
+            deletePermanently: async () => {
+                permanentDeleteCount++;
+            }
+        });
+
+        assert.strictEqual(result, false);
+        assert.strictEqual(permanentDeleteCount, 0);
+    });
+
+    test('uses permanent deletion only after fallback confirmation', async () => {
+        let permanentDeleteCount = 0;
+        const result = await deleteNote(vscode.Uri.file('/notes/note.md'), {
+            moveToTrash: async () => {
+                throw new Error('Trash is unavailable');
+            },
+            confirmPermanentDelete: async () => true,
+            deletePermanently: async () => {
+                permanentDeleteCount++;
+            }
+        });
+
+        assert.strictEqual(result, true);
+        assert.strictEqual(permanentDeleteCount, 1);
     });
 });

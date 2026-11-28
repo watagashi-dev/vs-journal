@@ -105,23 +105,41 @@ export function createFileMeta(
     };
 }
 
-export async function deleteNote(uri: vscode.Uri): Promise<boolean> {
+export type DeleteNoteOperations = {
+    moveToTrash: () => Thenable<void>;
+    confirmPermanentDelete: () => Thenable<boolean>;
+    deletePermanently: () => Thenable<void>;
+};
+
+export async function deleteNote(
+    uri: vscode.Uri,
+    operations?: DeleteNoteOperations
+): Promise<boolean> {
+    const moveToTrash = operations?.moveToTrash
+        ?? (() => vscode.workspace.fs.delete(uri, { useTrash: true }));
+    const confirmPermanentDelete = operations?.confirmPermanentDelete
+        ?? (async () => {
+            const deleteLabel = vscode.l10n.t('Delete Permanently');
+            const result = await vscode.window.showWarningMessage(
+                vscode.l10n.t('Failed to move file to trash. Delete permanently?'),
+                { modal: true },
+                deleteLabel
+            );
+
+            return result === deleteLabel;
+        });
+    const deletePermanently = operations?.deletePermanently
+        ?? (() => vscode.workspace.fs.delete(uri, { useTrash: false }));
+
     try {
-        await vscode.workspace.fs.delete(uri, { useTrash: true });
+        await moveToTrash();
         return true;
     } catch (err) {
-        const deleteLabel = vscode.l10n.t('Delete Permanently');
-        const result = await vscode.window.showWarningMessage(
-            vscode.l10n.t('Failed to move file to trash. Delete permanently?'),
-            { modal: true },
-            deleteLabel
-        );
-
-        if (result !== deleteLabel) {
+        if (!(await confirmPermanentDelete())) {
             return false;
         }
 
-        await vscode.workspace.fs.delete(uri, { useTrash: false });
+        await deletePermanently();
         return true;
     }
 }

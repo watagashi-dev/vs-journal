@@ -10,6 +10,7 @@ import {
 	getAbsoluteJournalDir,
 	getUserTagsFromMeta,
 	isJournalFile,
+	isDocumentOpen,
 	isMarkdownFilePath
 } from '../extension';
 
@@ -54,6 +55,19 @@ suite('VS Journal Logic Tests', () => {
 
 		assert.strictEqual(
 			isJournalFile(document, '/workspace/root/journal'),
+			false
+		);
+	});
+
+	test('isDocumentOpen identifies the matching open text document', async () => {
+		const document = await vscode.workspace.openTextDocument({
+			language: 'markdown',
+			content: '# Open note'
+		});
+
+		assert.strictEqual(isDocumentOpen(document.uri.fsPath), true);
+		assert.strictEqual(
+			isDocumentOpen(path.join(path.dirname(document.uri.fsPath), 'other.md')),
 			false
 		);
 	});

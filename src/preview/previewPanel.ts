@@ -66,9 +66,13 @@ export type VirtualTagMatch = {
 
 const previewStateMap = new Map<vscode.WebviewPanel, PreviewPanelState>();
 const previewSyncStateMap = new WeakMap<vscode.WebviewPanel, PreviewSyncState>();
+type ScheduledPreviewUpdate = {
+    timer: NodeJS.Timeout;
+    resolve: () => void;
+};
 const previewUpdateTimers = new WeakMap<
     vscode.WebviewPanel,
-    Map<string, NodeJS.Timeout>
+    Map<string, ScheduledPreviewUpdate>
 >();
 const previewUpdateDelayMs = 150;
 
@@ -98,11 +102,11 @@ export function getPreviewState(
 
 function getPreviewUpdateTimerMap(
     panel: vscode.WebviewPanel
-): Map<string, NodeJS.Timeout> {
+): Map<string, ScheduledPreviewUpdate> {
     let timers = previewUpdateTimers.get(panel);
 
     if (!timers) {
-        timers = new Map<string, NodeJS.Timeout>();
+        timers = new Map<string, ScheduledPreviewUpdate>();
         previewUpdateTimers.set(panel, timers);
     }
 
@@ -118,17 +122,18 @@ export function cancelScheduledPreviewRefresh(
     const timer = timers?.get(key);
 
     if (timer) {
-        clearTimeout(timer);
+        clearTimeout(timer.timer);
         timers?.delete(key);
+        timer.resolve();
     }
 }
 
 export function schedulePreviewRefresh(
     panel: vscode.WebviewPanel,
     filePath: string
-) {
+): Promise<void> {
     if (!panel.visible) {
-        return;
+        return Promise.resolve();
     }
 
     const key = filePathToKey(filePath);
@@ -138,38 +143,44 @@ export function schedulePreviewRefresh(
         !state ||
         !state.files.some(file => filePathToKey(file.filePath) === key)
     ) {
-        return;
+        return Promise.resolve();
     }
 
     const timers = getPreviewUpdateTimerMap(panel);
     const previousTimer = timers.get(key);
 
     if (previousTimer) {
-        clearTimeout(previousTimer);
+        clearTimeout(previousTimer.timer);
+        previousTimer.resolve();
     }
 
-    const timer = setTimeout(() => {
-        timers.delete(key);
+    return new Promise(resolve => {
+        const timer = setTimeout(async () => {
+            timers.delete(key);
 
-        if (!panel.visible) {
-            return;
-        }
+            if (!panel.visible) {
+                resolve();
+                return;
+            }
 
-        const latestState = getPreviewState(panel);
-        if (
-            !latestState ||
-            !latestState.files.some(file => filePathToKey(file.filePath) === key)
-        ) {
-            return;
-        }
+            const latestState = getPreviewState(panel);
+            if (
+                !latestState ||
+                !latestState.files.some(file => filePathToKey(file.filePath) === key)
+            ) {
+                resolve();
+                return;
+            }
 
-        void updatePreviewPanel(panel, latestState.files, {
-            limitExceeded: latestState.limitExceeded,
-            message: latestState.message
-        });
-    }, previewUpdateDelayMs);
+            await updatePreviewPanel(panel, latestState.files, {
+                limitExceeded: latestState.limitExceeded,
+                message: latestState.message
+            });
+            resolve();
+        }, previewUpdateDelayMs);
 
-    timers.set(key, timer);
+        timers.set(key, { timer, resolve });
+    });
 }
 
 export function getCurrentPanel(): vscode.WebviewPanel | undefined {
@@ -310,7 +321,10 @@ export function ensurePreviewPanel(
     currentPanel.onDidDispose(() => {
         previewStateMap.delete(currentPanel!);
         const timers = previewUpdateTimers.get(currentPanel!);
-        timers?.forEach(timer => clearTimeout(timer));
+        timers?.forEach(({ timer, resolve }) => {
+            clearTimeout(timer);
+            resolve();
+        });
         timers?.clear();
         currentPanel = undefined;
         currentDocument = undefined;

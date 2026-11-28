@@ -893,8 +893,7 @@ export async function activate(context: vscode.ExtensionContext) {
             if (!isMarkdownFilePath(uri.fsPath)) {
                 return;
             }
-            const doc = vscode.workspace.textDocuments.find(d => d.uri.fsPath === uri.fsPath);
-            if (doc) { return; }
+            if (isDocumentOpen(uri.fsPath)) { return; }
 
             updateSingleFile(uri.fsPath);
             rebuildTree();
@@ -1730,6 +1729,14 @@ export function isJournalFile(document: vscode.TextDocument, absJournalDir?: str
     }
     const rel = path.relative(journalDir, document.uri.fsPath);
     return !rel.startsWith('..') && !path.isAbsolute(rel) && document.uri.fsPath.toLowerCase().endsWith('.md');
+}
+
+export function isDocumentOpen(filePath: string): boolean {
+    const fileKey = filePathToKey(filePath);
+
+    return vscode.workspace.textDocuments.some(
+        document => filePathToKey(document.uri.fsPath) === fileKey
+    );
 }
 
 const autoSaveTimers = new Map<string, NodeJS.Timeout>();
