@@ -3,6 +3,8 @@
   "config.title": "VS Journal",
   "config.autoSave": "Delay before auto-save (milliseconds).",
   "config.autoSaveMarkdown": "If auto-save is enabled, the file will be saved after the specified time (ms). Set to 0 to disable.",
+  "config.markdownEditing.enabled.description": "Enable Markdown editing helpers for journal files.",
+  "config.markdownEditing.enabled.markdownDescription": "Enable or disable VS Journal's Markdown editing helpers for journal files. This does not affect VS Code's built-in Markdown features.",
   "config.journalDir.markdownDescription": "Directory where journal files are stored. [Click here to select a folder](command:vs-journal.selectJournalDir)",
   "config.enableDateTime.description": "Insert date and time into new files.",
   "config.enableDateTime.markdownDescription": "Automatically insert the current date and time below the heading when creating a new journal entry.",

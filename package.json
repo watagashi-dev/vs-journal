@@ -120,6 +120,12 @@
           "description": "%config.autoSave%",
           "markdownDescription": "%config.autoSaveMarkdown%"
         },
+        "vsJournal.markdownEditing.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.markdownEditing.enabled.description%",
+          "markdownDescription": "%config.markdownEditing.enabled.markdownDescription%"
+        },
         "vsJournal.enableDateTime": {
           "type": "boolean",
           "default": true,
@@ -389,6 +395,7 @@
   },
   "scripts": {
     "clean": "rimraf dist",
+    "generate:highlight-language-completions": "node scripts/generateHighlightLanguageCompletions.cjs",
     "build": "npm run clean && npm run build:extension && npm run build:webview",
     "build:extension": "tsc --noEmit -p ./tsconfig.json && node esbuild.js",
     "build:webview:copy": "copyfiles -u 2 src/webview/*.css dist/webview && npm run build:webview:copy-katex && npm run build:webview:copy-hljs",

@@ -16,6 +16,10 @@ import {
     matchesPreviewVirtualTag,
     buildTagSegments
 } from '../services/virtualTagService';
+import {
+    CODE_FENCE_OPTION_DEFINITIONS,
+    normalizeCodeFenceOptionTokens
+} from '../services/codeFenceOptions';
 import { VirtualTagFile } from '../models/FileMeta';
 
 export type InlineVirtualHit = {
@@ -580,20 +584,13 @@ function parseFenceOptions(token: any): FenceOptions {
 
     if (token.info) {
         const rawLang = token.info.trim();
-        const langTokens = rawLang
-            .split(/[\s_-]+/)
-            .filter(Boolean);
-
-        const knownFlags = new Set([
-            'diff',
-            'wrap',
-            'linenumber',
-            'notab'
-        ]);
+        const langTokens = normalizeCodeFenceOptionTokens(rawLang);
+        const knownFlags = new Set<string>(
+            CODE_FENCE_OPTION_DEFINITIONS.map(option => option.name)
+        );
 
         const flags = new Set(
             langTokens
-                .map((t: string) => t.toLowerCase())
                 .filter((t: string) => knownFlags.has(t))
         );
 

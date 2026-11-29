@@ -27,6 +27,11 @@ import {
 } from './preview/previewPanel';
 import { shouldShowCompletionMultiLine, getCurrentTagAtCursor } from './services/tagLogic';
 import {
+    CODE_FENCE_OPTION_DEFINITIONS,
+    getCodeFenceCompletionContext
+} from './services/codeFenceOptions';
+import { getHighlightLanguageCompletionItems } from './services/highlightLanguageCompletion';
+import {
     clearCursorLine,
     setCursorLine,
     systemTagIndexMap, userTagIndexMap, virtualTagIndexMap,
@@ -1566,6 +1571,81 @@ export async function activate(context: vscode.ExtensionContext) {
                 }
             },
             '#'
+        ),
+
+        vscode.languages.registerCompletionItemProvider(
+            { scheme: 'file', language: 'markdown' },
+            {
+                provideCompletionItems(document, position) {
+                    if (!isJournalFile(document)) { return; }
+
+                    const config = vscode.workspace.getConfiguration('vsJournal');
+                    if (!config.get<boolean>('markdownEditing.enabled', true)) {
+                        return;
+                    }
+
+                    const context = getCodeFenceCompletionContext(
+                        document.getText().split(/\r?\n/),
+                        position.line,
+                        position.character
+                    );
+
+                    if (!context) {
+                        return;
+                    }
+
+                    const range = new vscode.Range(
+                        position.line,
+                        position.character - context.prefix.length,
+                        position.line,
+                        position.character + (
+                            context.kind === 'language'
+                                ? context.suffixLength
+                                : 0
+                        )
+                    );
+
+                    if (context.kind === 'language') {
+                        return getHighlightLanguageCompletionItems(context.prefix)
+                            .map(language => {
+                                const item = new vscode.CompletionItem(
+                                    language.id,
+                                    vscode.CompletionItemKind.Module
+                                );
+                                item.detail = language.id === language.language
+                                    ? vscode.l10n.t('Highlight.js language')
+                                    : vscode.l10n.t(
+                                        'Alias for {0}',
+                                        language.language
+                                    );
+                                item.filterText = language.id;
+                                item.range = range;
+                                item.insertText = language.id;
+                                return item;
+                            });
+                    }
+
+                    return CODE_FENCE_OPTION_DEFINITIONS
+                        .filter(option => !context.usedOptions.has(option.name))
+                        .map(option => {
+                            const item = new vscode.CompletionItem(
+                                option.name,
+                                vscode.CompletionItemKind.EnumMember
+                            );
+                            item.detail = vscode.l10n.t(
+                                'VS Journal code fence option'
+                            );
+                            item.documentation = new vscode.MarkdownString(
+                                vscode.l10n.t(option.description)
+                            );
+                            item.filterText = option.name;
+                            item.range = range;
+                            item.insertText = option.name;
+                            return item;
+                        });
+                }
+            },
+            ' ', '-'
         )
     );
 
@@ -1645,6 +1725,44 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.workspace.onDidChangeTextDocument(event => {
             if (!isJournalFile(event.document)) { return; }
             scheduleAutoSave(event.document);
+
+            const editor = vscode.window.visibleTextEditors.find(
+                candidate => candidate.document === event.document
+            );
+            const insertedCharacter = event.contentChanges.length === 1
+                ? event.contentChanges[0]
+                : undefined;
+            if (
+                editor
+                && editor.selections.length === 1
+                && insertedCharacter
+                && /^[a-z0-9]$/i.test(insertedCharacter.text)
+            ) {
+                const position = event.document.positionAt(
+                    insertedCharacter.rangeOffset + insertedCharacter.text.length
+                );
+                const currentLine = event.document.lineAt(position.line).text;
+
+                if (/^ {0,3}(`{3,}|~{3,})/.test(currentLine)) {
+                    const config = vscode.workspace.getConfiguration('vsJournal');
+                    if (config.get<boolean>('markdownEditing.enabled', true)) {
+                        const completionContext = getCodeFenceCompletionContext(
+                            event.document.getText().split(/\r?\n/),
+                            position.line,
+                            position.character
+                        );
+
+                        if (
+                            completionContext?.kind === 'language'
+                            && completionContext.prefix.length === 1
+                        ) {
+                            void vscode.commands.executeCommand(
+                                'editor.action.triggerSuggest'
+                            );
+                        }
+                    }
+                }
+            }
 
             const panel = getCurrentPanel();
             if (panel?.visible) {

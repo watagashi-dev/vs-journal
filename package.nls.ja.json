@@ -3,6 +3,8 @@
   "config.title": "VS Journal",
   "config.autoSave": "自動保存までの待機時間（ミリ秒）。",
   "config.autoSaveMarkdown": "自動保存を有効にすると、指定した時間（ms）後に保存されます。0 に設定すると無効になります。",
+  "config.markdownEditing.enabled.description": "ジャーナルファイル向けの Markdown 編集補助を有効にします。",
+  "config.markdownEditing.enabled.markdownDescription": "ジャーナルファイルで VS Journal の Markdown 編集補助を有効または無効にします。VS Code 標準の Markdown 機能には影響しません。",
   "config.journalDir.markdownDescription": "ジャーナルファイルの保存先ディレクトリ。[ここをクリックしてフォルダを選択](command:vs-journal.selectJournalDir)",
   "config.enableDateTime.description": "新規ファイルに日付と時刻を挿入します。",
   "config.enableDateTime.markdownDescription": "新しいジャーナル作成時、見出しの下に現在の日付と時刻を自動で挿入します。",
