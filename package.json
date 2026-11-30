@@ -390,6 +390,16 @@
         "when": "editorTextFocus && resourceExtname == .md",
         "key": "ctrl+alt+shift+i",
         "mac": "cmd+option+shift+i"
+      },
+      {
+        "command": "vsJournal._indentMarkdownListItem",
+        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
+        "key": "tab"
+      },
+      {
+        "command": "vsJournal._outdentMarkdownListItem",
+        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
+        "key": "shift+tab"
       }
     ]
   },
