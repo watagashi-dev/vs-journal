@@ -32,6 +32,12 @@ import {
 } from './services/codeFenceOptions';
 import { getHighlightLanguageCompletionItems } from './services/highlightLanguageCompletion';
 import {
+    getMarkdownEnterResult,
+    getMarkdownListIndentEdit,
+    getOrderedListNormalizeEdits,
+    isMarkdownListLine
+} from './services/markdownEnter';
+import {
     clearCursorLine,
     setCursorLine,
     systemTagIndexMap, userTagIndexMap, virtualTagIndexMap,
@@ -803,6 +809,36 @@ async function handleInsertFileOrDir(canSelectFolders: boolean) {
 }
 
 export async function activate(context: vscode.ExtensionContext) {
+    const journalDocumentSnapshots = new Map<string, string>();
+    for (const document of vscode.workspace.textDocuments) {
+        if (isJournalFile(document)) {
+            journalDocumentSnapshots.set(document.uri.toString(), document.getText());
+        }
+    }
+
+    const updateMarkdownListContext = (
+        editor: vscode.TextEditor | undefined = vscode.window.activeTextEditor
+    ): void => {
+        const enabled = vscode.workspace
+            .getConfiguration('vsJournal')
+            .get<boolean>('markdownEditing.enabled', true);
+        const isListItem = Boolean(
+            editor
+            && enabled
+            && isJournalFile(editor.document)
+            && editor.selections.length === 1
+            && isMarkdownListLine(
+                editor.document.getText().split(/\r?\n/),
+                editor.selection.active.line
+            )
+        );
+        void vscode.commands.executeCommand(
+            'setContext',
+            'vsJournal.markdownListItem',
+            isListItem
+        );
+    };
+
     setExtensionContext(context);
     const stateService = new StateService(context.globalState);
     await stateService.initialize();
@@ -974,6 +1010,133 @@ export async function activate(context: vscode.ExtensionContext) {
     // --- Command Registration ---
     context.subscriptions.push(
         tagDiagnosticsChannel,
+        vscode.commands.registerTextEditorCommand(
+            'vsJournal._indentMarkdownListItem',
+            async editor => {
+                if (!isJournalFile(editor.document)
+                    || !vscode.workspace.getConfiguration('vsJournal')
+                        .get<boolean>('markdownEditing.enabled', true)) {
+                    return;
+                }
+
+                const lineNumber = editor.selection.active.line;
+                const lines = editor.document.getText().split(/\r?\n/);
+                if (!isMarkdownListLine(lines, lineNumber)) {
+                    return;
+                }
+
+                const indent = getMarkdownListIndentEdit(
+                    editor.document.lineAt(lineNumber).text,
+                    typeof editor.options.tabSize === 'number'
+                        ? editor.options.tabSize
+                        : 4,
+                    false
+                );
+                if (indent) {
+                    const wasOrderedListItem = /^[ \t]*(?:>[ \t]*)*\d+[.)][ \t]+/.test(
+                        editor.document.lineAt(lineNumber).text
+                    );
+                    const applied = await editor.edit(editBuilder => {
+                        editBuilder.replace(
+                            new vscode.Range(
+                                lineNumber,
+                                indent.startCharacter,
+                                lineNumber,
+                                indent.endCharacter
+                            ),
+                            indent.text
+                        );
+                    });
+
+                    if (applied && wasOrderedListItem
+                        && lineNumber + 1 < editor.document.lineCount) {
+                        const renumberEdits = getOrderedListNormalizeEdits(
+                            editor.document.getText().split(/\r?\n/),
+                            lineNumber + 1,
+                            true
+                        );
+                        if (renumberEdits.length > 0) {
+                            await editor.edit(editBuilder => {
+                                for (const edit of renumberEdits) {
+                                    editBuilder.replace(
+                                        new vscode.Range(
+                                            edit.line,
+                                            edit.startCharacter,
+                                            edit.line,
+                                            edit.endCharacter
+                                        ),
+                                        edit.text
+                                    );
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+        ),
+        vscode.commands.registerTextEditorCommand(
+            'vsJournal._outdentMarkdownListItem',
+            async editor => {
+                if (!isJournalFile(editor.document)
+                    || !vscode.workspace.getConfiguration('vsJournal')
+                        .get<boolean>('markdownEditing.enabled', true)) {
+                    return;
+                }
+
+                const lineNumber = editor.selection.active.line;
+                const lines = editor.document.getText().split(/\r?\n/);
+                if (!isMarkdownListLine(lines, lineNumber)) {
+                    return;
+                }
+
+                const indent = getMarkdownListIndentEdit(
+                    editor.document.lineAt(lineNumber).text,
+                    typeof editor.options.tabSize === 'number'
+                        ? editor.options.tabSize
+                        : 4,
+                    true
+                );
+                if (indent) {
+                    const wasOrderedListItem = /^[ \t]*(?:>[ \t]*)*\d+[.)][ \t]+/.test(
+                        editor.document.lineAt(lineNumber).text
+                    );
+                    const applied = await editor.edit(editBuilder => {
+                        editBuilder.replace(
+                            new vscode.Range(
+                                lineNumber,
+                                indent.startCharacter,
+                                lineNumber,
+                                indent.endCharacter
+                            ),
+                            indent.text
+                        );
+                    });
+
+                    if (applied && wasOrderedListItem) {
+                        const renumberEdits = getOrderedListNormalizeEdits(
+                            editor.document.getText().split(/\r?\n/),
+                            lineNumber,
+                            true
+                        );
+                        if (renumberEdits.length > 0) {
+                            await editor.edit(editBuilder => {
+                                for (const edit of renumberEdits) {
+                                    editBuilder.replace(
+                                        new vscode.Range(
+                                            edit.line,
+                                            edit.startCharacter,
+                                            edit.line,
+                                            edit.endCharacter
+                                        ),
+                                        edit.text
+                                    );
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+        ),
         vscode.commands.registerCommand(
             'vsJournal.dumpTagDiagnostics',
             () => {
@@ -1726,12 +1889,134 @@ export async function activate(context: vscode.ExtensionContext) {
             if (!isJournalFile(event.document)) { return; }
             scheduleAutoSave(event.document);
 
+            const snapshotKey = event.document.uri.toString();
+            const previousText = journalDocumentSnapshots.get(snapshotKey);
+            const currentText = event.document.getText();
             const editor = vscode.window.visibleTextEditors.find(
                 candidate => candidate.document === event.document
             );
+            if (editor && editor === vscode.window.activeTextEditor) {
+                updateMarkdownListContext(editor);
+            }
             const insertedCharacter = event.contentChanges.length === 1
                 ? event.contentChanges[0]
                 : undefined;
+            if (previousText !== undefined && editor) {
+                const previousLines = previousText.split(/\r?\n/);
+                const removedOrderedListItem = event.contentChanges.some(change => {
+                    if (change.rangeLength <= change.text.length) {
+                        return false;
+                    }
+
+                    const removedText = previousText.slice(
+                        change.rangeOffset,
+                        change.rangeOffset + change.rangeLength
+                    );
+                    if (!/[\r\n]/.test(removedText)) {
+                        return false;
+                    }
+
+                    const startLine = previousText
+                        .slice(0, change.rangeOffset)
+                        .split(/\r?\n/).length - 1;
+                    const endLine = previousText
+                        .slice(0, change.rangeOffset + change.rangeLength)
+                        .split(/\r?\n/).length - 1;
+                    for (let line = startLine; line <= endLine; line++) {
+                        if (isMarkdownListLine(previousLines, line)
+                            && /^[ \t]*(?:>[ \t]*)*\d+[.)][ \t]+/.test(previousLines[line])) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+
+                if (removedOrderedListItem
+                    && vscode.workspace.getConfiguration('vsJournal')
+                        .get<boolean>('markdownEditing.enabled', true)) {
+                    const firstChange = event.contentChanges.find(change =>
+                        /[\r\n]/.test(previousText.slice(
+                            change.rangeOffset,
+                            change.rangeOffset + change.rangeLength
+                        ))
+                    );
+                    if (firstChange) {
+                        const targetLine = event.document.positionAt(
+                            Math.min(firstChange.rangeOffset, currentText.length)
+                        ).line;
+                        const renumberEdits = getOrderedListNormalizeEdits(
+                            currentText.split(/\r?\n/),
+                            targetLine
+                        );
+                        if (renumberEdits.length > 0) {
+                            void editor.edit(editBuilder => {
+                                for (const edit of renumberEdits) {
+                                    editBuilder.replace(
+                                        new vscode.Range(
+                                            edit.line,
+                                            edit.startCharacter,
+                                            edit.line,
+                                            edit.endCharacter
+                                        ),
+                                        edit.text
+                                    );
+                                }
+                            });
+                        }
+                    }
+                }
+            }
+
+            if (
+                editor
+                && editor.selections.length === 1
+                && insertedCharacter
+                && /^\r?\n[ \t]*$/.test(insertedCharacter.text)
+            ) {
+                const config = vscode.workspace.getConfiguration('vsJournal');
+                if (config.get<boolean>('markdownEditing.enabled', true)) {
+                    const position = event.document.positionAt(
+                        insertedCharacter.rangeOffset + insertedCharacter.text.length
+                    );
+                    const previousLine = position.line > 0
+                        ? event.document.lineAt(position.line - 1).text
+                        : '';
+                    const isListOrQuoteLine =
+                        /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])[ \t]+/.test(previousLine)
+                        || /^[ \t]*(?:>[ \t]*)+/.test(previousLine);
+                    const enterResult = isListOrQuoteLine
+                        ? getMarkdownEnterResult(
+                            event.document.getText().split(/\r?\n/),
+                            position.line
+                        )
+                        : undefined;
+
+                    if (enterResult) {
+                        void editor.edit(editBuilder => {
+                            for (const edit of enterResult.edits) {
+                                editBuilder.replace(
+                                    new vscode.Range(
+                                        edit.line,
+                                        edit.startCharacter,
+                                        edit.line,
+                                        edit.endCharacter
+                                    ),
+                                    edit.text
+                                );
+                            }
+                        }).then(applied => {
+                            if (applied && editor.document === event.document) {
+                                const cursor = new vscode.Position(
+                                    enterResult.cursorLine,
+                                    enterResult.cursorCharacter
+                                );
+                                editor.selection = new vscode.Selection(cursor, cursor);
+                            }
+                        });
+                    }
+                }
+            }
+
             if (
                 editor
                 && editor.selections.length === 1
@@ -1764,13 +2049,21 @@ export async function activate(context: vscode.ExtensionContext) {
                 }
             }
 
+            journalDocumentSnapshots.set(snapshotKey, currentText);
             const panel = getCurrentPanel();
             if (panel?.visible) {
                 schedulePreviewRefresh(panel, event.document.uri.fsPath);
             }
         }),
 
+        vscode.workspace.onDidOpenTextDocument(document => {
+            if (isJournalFile(document)) {
+                journalDocumentSnapshots.set(document.uri.toString(), document.getText());
+            }
+        }),
+
         vscode.workspace.onDidCloseTextDocument(document => {
+            journalDocumentSnapshots.delete(document.uri.toString());
             clearCursorLine(document.uri.fsPath);
             clearAutoSaveTimer(document.uri.fsPath);
 
@@ -1787,6 +2080,7 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
 
         vscode.window.onDidChangeTextEditorSelection((e) => {
+            updateMarkdownListContext(e.textEditor);
             const filePath = e.textEditor.document.uri.fsPath;
             const line = e.selections?.[0]?.active.line ?? 0;
 
@@ -1795,8 +2089,17 @@ export async function activate(context: vscode.ExtensionContext) {
             }
 
             setCursorLine(filePath, line);
+        }),
+        vscode.window.onDidChangeActiveTextEditor(editor => {
+            updateMarkdownListContext(editor);
+        }),
+        vscode.workspace.onDidChangeConfiguration(event => {
+            if (event.affectsConfiguration('vsJournal.markdownEditing.enabled')) {
+                updateMarkdownListContext();
+            }
         })
     );
+    updateMarkdownListContext();
 
     // --- Initial Scan ---
     const performScan = async () => {
