@@ -343,11 +343,11 @@ export function getMarkdownEnterResult(
         const continuation = `${quotePrefix}${listIndent}${nextMarker} ${checkboxMatch ? '[ ] ' : ''}`;
 
         const edits: MarkdownEnterEdit[] = [{
-                line: lineIndex,
-                startCharacter: 0,
-                endCharacter: currentIndent,
-                text: continuation
-            }];
+            line: lineIndex,
+            startCharacter: 0,
+            endCharacter: currentIndent,
+            text: continuation
+        }];
         if (/^\d/.test(marker)) {
             edits.push(...getOrderedListRenumberEdits(
                 lines,

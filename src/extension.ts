@@ -38,6 +38,12 @@ import {
     isMarkdownListLine
 } from './services/markdownEnter';
 import {
+    isMarkdownTableLine,
+    getMarkdownTableRange,
+    getMarkdownTableCellRanges,
+    getMarkdownTableCellIndex
+} from './services/markdownTable';
+import {
     clearCursorLine,
     setCursorLine,
     systemTagIndexMap, userTagIndexMap, virtualTagIndexMap,
@@ -822,20 +828,30 @@ export async function activate(context: vscode.ExtensionContext) {
         const enabled = vscode.workspace
             .getConfiguration('vsJournal')
             .get<boolean>('markdownEditing.enabled', true);
-        const isListItem = Boolean(
+
+        const lines = editor?.document.getText().split(/\r?\n/) ?? [];
+        const canUpdate = Boolean(
             editor
             && enabled
             && isJournalFile(editor.document)
             && editor.selections.length === 1
-            && isMarkdownListLine(
-                editor.document.getText().split(/\r?\n/),
-                editor.selection.active.line
-            )
         );
+        const lineIndex = editor?.selection.active.line ?? -1;
+
+        const isListItem = canUpdate
+            && isMarkdownListLine(lines, lineIndex);
+        const isTable = canUpdate
+            && isMarkdownTableLine(lines, lineIndex);
+
         void vscode.commands.executeCommand(
             'setContext',
             'vsJournal.markdownListItem',
             isListItem
+        );
+        void vscode.commands.executeCommand(
+            'setContext',
+            'vsJournal.markdownTable',
+            isTable
         );
     };
 
@@ -1007,6 +1023,183 @@ export async function activate(context: vscode.ExtensionContext) {
         }
     });
 
+    const moveMarkdownTableCell = async (
+        editor: vscode.TextEditor,
+        direction: 1 | -1
+    ): Promise<void> => {
+        if (!isJournalFile(editor.document)
+            || !vscode.workspace.getConfiguration('vsJournal')
+                .get<boolean>('markdownEditing.enabled', true)
+            || editor.selections.length !== 1) {
+            return;
+        }
+
+        const document = editor.document;
+        const position = editor.selection.active;
+        const lines = document.getText().split(/\r?\n/);
+
+        const tableRange = getMarkdownTableRange(
+            lines,
+            position.line
+        );
+
+        if (!tableRange) {
+            return;
+        }
+
+        const tableLines: number[] = [];
+
+        const isTableDelimiterRow = (lineText: string): boolean => {
+            return /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/.test(lineText);
+        };
+        for (let line = tableRange.startLine;
+            line < tableRange.endLine;
+            line++) {
+            const lineText = lines[line];
+
+            if (!getMarkdownTableCellRanges(lineText).length) {
+                continue;
+            }
+
+            // Markdown table delimiter row
+            //            if (/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/.test(lineText)) {
+            //                continue;
+            //            }
+            if (isTableDelimiterRow(lineText)) {
+                continue;
+            }
+
+            tableLines.push(line);
+        }
+
+        const currentLineText = lines[position.line];
+
+        if (isTableDelimiterRow(currentLineText)) {
+            const delimiterRanges = getMarkdownTableCellRanges(currentLineText);
+            const delimiterCellIndex = getMarkdownTableCellIndex(
+                delimiterRanges,
+                position.character
+            );
+
+            if (direction === 1
+                && delimiterCellIndex >= 0
+                && delimiterCellIndex === delimiterRanges.length - 1) {
+                const newLine = '|'
+                    + delimiterRanges.map(() => ' ').join('|')
+                    + '|';
+
+                const insertPosition = document.lineAt(position.line).range.end;
+                const eol = document.eol === vscode.EndOfLine.CRLF
+                    ? '\r\n'
+                    : '\n';
+
+                const inserted = await editor.edit(editBuilder => {
+                    editBuilder.insert(insertPosition, eol + newLine);
+                });
+
+                if (!inserted) {
+                    return;
+                }
+
+                const newPosition = new vscode.Position(position.line + 1, 1);
+                editor.selection = new vscode.Selection(newPosition, newPosition);
+            }
+
+            return;
+        }
+        const currentLineIndex = tableLines.indexOf(position.line);
+
+        if (currentLineIndex < 0) {
+            return;
+        }
+
+        const currentRanges = getMarkdownTableCellRanges(
+            lines[position.line]
+        );
+
+        const currentCellIndex = getMarkdownTableCellIndex(
+            currentRanges,
+            position.character
+        );
+
+        if (currentCellIndex < 0) {
+            return;
+        }
+
+        let targetLineIndex = currentLineIndex;
+        let targetCellIndex = currentCellIndex + direction;
+
+        if (targetCellIndex < 0) {
+            targetLineIndex--;
+            if (targetLineIndex < 0) {
+                return;
+            }
+
+            targetCellIndex = getMarkdownTableCellRanges(
+                lines[tableLines[targetLineIndex]]
+            ).length - 1;
+        } else if (targetCellIndex >= currentRanges.length) {
+            targetLineIndex++;
+
+            if (targetLineIndex >= tableLines.length) {
+                if (direction !== 1) {
+                    return;
+                }
+                const newLine = '|'
+                    + currentRanges.map(() => ' ').join('|')
+                    + '|';
+
+                const insertPosition = document.lineAt(tableRange.endLine - 1).range.end;
+                const eol = document.eol === vscode.EndOfLine.CRLF
+                    ? '\r\n'
+                    : '\n';
+                const inserted = await editor.edit(editBuilder => {
+                    editBuilder.insert(
+                        insertPosition,
+                        eol + newLine
+                    );
+                });
+                if (!inserted) {
+                    return;
+                }
+
+                const newPosition = new vscode.Position(
+                    tableRange.endLine,
+                    1
+                );
+
+                editor.selection = new vscode.Selection(
+                    newPosition,
+                    newPosition
+                );
+                return;
+            }
+
+            targetCellIndex = 0;
+        }
+
+        const targetLine = tableLines[targetLineIndex];
+        const targetRanges = getMarkdownTableCellRanges(
+            lines[targetLine]
+        );
+
+        const targetCell = targetRanges[targetCellIndex];
+
+        if (!targetCell) {
+            return;
+        }
+
+        const targetPosition = new vscode.Position(
+            targetLine,
+            targetCell.startCharacter
+        );
+
+        editor.selection = new vscode.Selection(
+            targetPosition,
+            targetPosition
+        );
+    };
+
     // --- Command Registration ---
     context.subscriptions.push(
         tagDiagnosticsChannel,
@@ -1019,6 +1212,7 @@ export async function activate(context: vscode.ExtensionContext) {
                     return;
                 }
 
+                console.log('call indent markdown list item.');
                 const lineNumber = editor.selection.active.line;
                 const lines = editor.document.getText().split(/\r?\n/);
                 if (!isMarkdownListLine(lines, lineNumber)) {
@@ -1135,6 +1329,18 @@ export async function activate(context: vscode.ExtensionContext) {
                         }
                     }
                 }
+            }
+        ),
+        vscode.commands.registerTextEditorCommand(
+            'vsJournal._nextMarkdownTableCell',
+            async editor => {
+                await moveMarkdownTableCell(editor, 1);
+            }
+        ),
+        vscode.commands.registerTextEditorCommand(
+            'vsJournal._previousMarkdownTableCell',
+            async editor => {
+                await moveMarkdownTableCell(editor, -1);
             }
         ),
         vscode.commands.registerCommand(

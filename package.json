@@ -400,6 +400,16 @@
         "command": "vsJournal._outdentMarkdownListItem",
         "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
         "key": "shift+tab"
+      },
+      {
+        "command": "vsJournal._nextMarkdownTableCell",
+        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
+        "key": "tab"
+      },
+      {
+        "command": "vsJournal._previousMarkdownTableCell",
+        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
+        "key": "shift+tab"
       }
     ]
   },
