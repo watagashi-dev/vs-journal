@@ -1,5 +1,22 @@
 # Change Log
 
+## [0.7.4] - 2026-12-xx
+
+### Added
+- Automatically refresh the preview when journal files are modified, with debounced updates to avoid unnecessary rendering.
+- Display unsaved editor content in the preview.
+- Add a warning when attempting to preview a Markdown file outside the VS Journal directory.
+
+### Improved
+- Improve file path handling for open document detection and cursor position tracking.
+- Clear pending auto-save timers when documents are saved or closed.
+- Improve preview state management, including preservation of file limit information and messages.
+- Update image option syntax to use commas as separators (e.g. `width=400,height=300`).
+
+### Tests
+- Add tests for preview rendering, unsaved content updates, file deletion fallback, document detection, and state management.
+- Expand Markdown rendering tests for code fence options, local links, and image attributes.
+
 ## [0.7.3] - 2026-11-26
 
 ### Added
