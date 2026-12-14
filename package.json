@@ -401,7 +401,7 @@
     "watch:webview": "tsc -w -p ./tsconfig.webview.json",
     "lint": "eslint src",
     "test": "vscode-test",
-    "pretest": "npm run compile-tests && npm run lint",
+    "pretest": "npm run compile-tests && npm run lint && npm run build:webview:copy-html",
     "compile-tests": "tsc -p . --outDir out"
   },
   "devDependencies": {
