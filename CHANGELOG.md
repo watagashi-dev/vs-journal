@@ -1,6 +1,6 @@
 # Change Log
 
-## [0.7.4] - 2026-12-13
+## [0.7.4] - 2026-12-14
 
 ### Added
 - Automatically refresh the preview when journal files are modified, with debounced updates to avoid unnecessary rendering.
