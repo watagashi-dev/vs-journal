@@ -610,7 +610,7 @@ async function refreshAllData() {
     rebuildSystemTags();
 
     const readFileContent = (filePath: string): string => {
-        return fileCache.get(filePath)?.content ?? '';
+        return fileCache.get(filePathToKey(filePath))?.content ?? '';
     };
 
     rebuildVirtualTagIndex(fileMetaMap, readFileContent, caseSensitive);
