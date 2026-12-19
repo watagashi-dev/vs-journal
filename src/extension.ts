@@ -824,6 +824,15 @@ export async function activate(context: vscode.ExtensionContext) {
         }
     }
 
+    const updateJournalFileContext = (): void => {
+        const editor = vscode.window.activeTextEditor;
+        void vscode.commands.executeCommand(
+            'setContext',
+            'vsJournal.journalFile',
+            Boolean(editor && isJournalFile(editor.document))
+        );
+    };
+
     const updateMarkdownListContext = (
         editor: vscode.TextEditor | undefined = vscode.window.activeTextEditor
     ): void => {
@@ -2067,6 +2076,7 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(async event => {
             if (event.affectsConfiguration('vsJournal.journalDir')) {
+                updateJournalFileContext();
                 resetVirtualTags();
                 sessionTagUsage.clear();
 
@@ -2308,12 +2318,14 @@ export async function activate(context: vscode.ExtensionContext) {
         }),
 
         vscode.workspace.onDidOpenTextDocument(document => {
+            updateJournalFileContext();
             if (isJournalFile(document)) {
                 journalDocumentSnapshots.set(document.uri.toString(), document.getText());
             }
         }),
 
         vscode.workspace.onDidCloseTextDocument(document => {
+            updateJournalFileContext();
             journalDocumentSnapshots.delete(document.uri.toString());
             clearCursorLine(document.uri.fsPath);
             clearAutoSaveTimer(document.uri.fsPath);
@@ -2342,7 +2354,11 @@ export async function activate(context: vscode.ExtensionContext) {
             setCursorLine(filePath, line);
         }),
         vscode.window.onDidChangeActiveTextEditor(editor => {
+            updateJournalFileContext();
             updateMarkdownListContext(editor);
+        }),
+        vscode.workspace.onDidRenameFiles(() => {
+            updateJournalFileContext();
         }),
         vscode.workspace.onDidChangeConfiguration(event => {
             if (event.affectsConfiguration('vsJournal.markdownEditing.enabled')) {
@@ -2350,6 +2366,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         })
     );
+    updateJournalFileContext();
     updateMarkdownListContext();
 
     // --- Initial Scan ---

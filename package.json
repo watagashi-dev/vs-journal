@@ -375,40 +375,40 @@
       },
       {
         "command": "vsJournal.paste",
-        "when": "editorTextFocus && resourceExtname == .md",
+        "when": "editorTextFocus && vsJournal.journalFile",
         "key": "ctrl+alt+v",
         "mac": "cmd+option+v"
       },
       {
         "command": "vsJournal.insertFile",
-        "when": "editorTextFocus && resourceExtname == .md",
+        "when": "editorTextFocus && vsJournal.journalFile",
         "key": "ctrl+alt+i",
         "mac": "cmd+option+i"
       },
       {
         "command": "vsJournal.insertFolder",
-        "when": "editorTextFocus && resourceExtname == .md",
+        "when": "editorTextFocus && vsJournal.journalFile",
         "key": "ctrl+alt+shift+i",
         "mac": "cmd+option+shift+i"
       },
       {
         "command": "vsJournal._indentMarkdownListItem",
-        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
+        "when": "editorTextFocus && vsJournal.journalFile && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
         "key": "tab"
       },
       {
         "command": "vsJournal._outdentMarkdownListItem",
-        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
+        "when": "editorTextFocus && vsJournal.journalFile && vsJournal.markdownListItem && config.vsJournal.markdownEditing.enabled",
         "key": "shift+tab"
       },
       {
         "command": "vsJournal._nextMarkdownTableCell",
-        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
+        "when": "editorTextFocus && vsJournal.journalFile && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
         "key": "tab"
       },
       {
         "command": "vsJournal._previousMarkdownTableCell",
-        "when": "editorTextFocus && resourceExtname == .md && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
+        "when": "editorTextFocus && vsJournal.journalFile && vsJournal.markdownTable && config.vsJournal.markdownEditing.enabled",
         "key": "shift+tab"
       }
     ]
