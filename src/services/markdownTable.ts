@@ -155,11 +155,79 @@ export function getMarkdownTableCellIndex(
     for (let i = 0; i < cellRanges.length; i++) {
         const range = cellRanges[i];
 
-        if (character <= range.endCharacter
-            || i === cellRanges.length - 1) {
+        if (character >= range.startCharacter
+            && character <= range.endCharacter) {
+            return i;
+        }
+    }
+
+    if (character < cellRanges[0]?.startCharacter) {
+        return 0;
+    }
+
+    if (character > cellRanges[cellRanges.length - 1]?.endCharacter) {
+        return cellRanges.length - 1;
+    }
+
+    for (let i = 0; i < cellRanges.length - 1; i++) {
+        if (character > cellRanges[i].endCharacter
+            && character < cellRanges[i + 1].startCharacter) {
             return i;
         }
     }
 
     return -1;
+}
+
+export type MarkdownTableCellPosition = {
+    lineIndex: number;
+    cellIndex: number;
+};
+
+export function getMarkdownTableCellPosition(
+    lines: readonly string[],
+    tableLines: readonly number[],
+    lineIndex: number,
+    character: number,
+    direction: 1 | -1
+): MarkdownTableCellPosition | undefined {
+    const currentLineIndex = tableLines.indexOf(lineIndex);
+    if (currentLineIndex < 0) {
+        return undefined;
+    }
+
+    const currentRanges = getMarkdownTableCellRanges(lines[lineIndex]);
+    const currentCellIndex = getMarkdownTableCellIndex(
+        currentRanges,
+        character
+    );
+    if (currentCellIndex < 0) {
+        return undefined;
+    }
+
+    let targetLineIndex = currentLineIndex;
+    let targetCellIndex = currentCellIndex + direction;
+
+    if (targetCellIndex < 0) {
+        targetLineIndex--;
+        if (targetLineIndex < 0) {
+            return undefined;
+        }
+
+        targetCellIndex = getMarkdownTableCellRanges(
+            lines[tableLines[targetLineIndex]]
+        ).length - 1;
+    } else if (targetCellIndex >= currentRanges.length) {
+        targetLineIndex++;
+        if (targetLineIndex >= tableLines.length) {
+            return undefined;
+        }
+
+        targetCellIndex = 0;
+    }
+
+    return {
+        lineIndex: tableLines[targetLineIndex],
+        cellIndex: targetCellIndex
+    };
 }

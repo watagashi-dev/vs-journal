@@ -43,7 +43,8 @@ import {
     isMarkdownTableLine,
     getMarkdownTableRange,
     getMarkdownTableCellRanges,
-    getMarkdownTableCellIndex
+    getMarkdownTableCellIndex,
+    getMarkdownTableCellPosition
 } from './services/markdownTable';
 import {
     clearCursorLine,
@@ -1114,83 +1115,56 @@ export async function activate(context: vscode.ExtensionContext) {
 
             return;
         }
-        const currentLineIndex = tableLines.indexOf(position.line);
-
-        if (currentLineIndex < 0) {
-            return;
-        }
-
-        const currentRanges = getMarkdownTableCellRanges(
-            lines[position.line]
+        const target = getMarkdownTableCellPosition(
+            lines,
+            tableLines,
+            position.line,
+            position.character,
+            direction
         );
 
-        const currentCellIndex = getMarkdownTableCellIndex(
-            currentRanges,
-            position.character
-        );
-
-        if (currentCellIndex < 0) {
-            return;
-        }
-
-        let targetLineIndex = currentLineIndex;
-        let targetCellIndex = currentCellIndex + direction;
-
-        if (targetCellIndex < 0) {
-            targetLineIndex--;
-            if (targetLineIndex < 0) {
+        if (!target) {
+            if (direction !== 1) {
                 return;
             }
 
-            targetCellIndex = getMarkdownTableCellRanges(
-                lines[tableLines[targetLineIndex]]
-            ).length - 1;
-        } else if (targetCellIndex >= currentRanges.length) {
-            targetLineIndex++;
-
-            if (targetLineIndex >= tableLines.length) {
-                if (direction !== 1) {
-                    return;
-                }
-                const newLine = '|'
-                    + currentRanges.map(() => ' ').join('|')
-                    + '|';
-
-                const insertPosition = document.lineAt(tableRange.endLine - 1).range.end;
-                const eol = document.eol === vscode.EndOfLine.CRLF
-                    ? '\r\n'
-                    : '\n';
-                const inserted = await editor.edit(editBuilder => {
-                    editBuilder.insert(
-                        insertPosition,
-                        eol + newLine
-                    );
-                });
-                if (!inserted) {
-                    return;
-                }
-
-                const newPosition = new vscode.Position(
-                    tableRange.endLine,
-                    1
-                );
-
-                editor.selection = new vscode.Selection(
-                    newPosition,
-                    newPosition
-                );
+            const currentRanges = getMarkdownTableCellRanges(
+                lines[position.line]
+            );
+            const currentCellIndex = getMarkdownTableCellIndex(
+                currentRanges,
+                position.character
+            );
+            if (currentCellIndex < 0
+                || currentCellIndex !== currentRanges.length - 1) {
                 return;
             }
 
-            targetCellIndex = 0;
+            const newLine = '|'
+                + currentRanges.map(() => ' ').join('|')
+                + '|';
+            const insertPosition = document.lineAt(tableRange.endLine - 1).range.end;
+            const eol = document.eol === vscode.EndOfLine.CRLF
+                ? '\r\n'
+                : '\n';
+            const inserted = await editor.edit(editBuilder => {
+                editBuilder.insert(insertPosition, eol + newLine);
+            });
+            if (!inserted) {
+                return;
+            }
+
+            const newPosition = new vscode.Position(tableRange.endLine, 2);
+            editor.selection = new vscode.Selection(newPosition, newPosition);
+            return;
         }
 
-        const targetLine = tableLines[targetLineIndex];
+        const targetLine = target.lineIndex;
         const targetRanges = getMarkdownTableCellRanges(
             lines[targetLine]
         );
 
-        const targetCell = targetRanges[targetCellIndex];
+        const targetCell = targetRanges[target.cellIndex];
 
         if (!targetCell) {
             return;
