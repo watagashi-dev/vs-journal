@@ -42,7 +42,7 @@ const TAG_SECTIONS: TagSection[] = [
         needCount: true,
         needTranslate: false,
         emptyLabel: vscode.l10n.t('No virtual tags yet'),
-        emptyCommand: 'vs-journal.addVirtualTag',
+        emptyCommand: 'vsJournal.addVirtualTag',
         highlight: (tagName) => ({ keyword: tagName, className: 'vjs-virtual-tag' }),
     },
 ];
@@ -335,7 +335,7 @@ export class TagTreeProvider implements vscode.TreeDataProvider<VSTagItem> {
                     item.defaultExpanded = false;
 
                     item.command = {
-                        command: 'vs-journal.previewEntry',
+                        command: 'vsJournal.previewEntry',
                         title: 'Preview Entry',
                         arguments: [{
                             filePath: file.filePath,
@@ -416,7 +416,7 @@ export class TagTreeProvider implements vscode.TreeDataProvider<VSTagItem> {
 
             item.highlight = element.highlight;
             item.command = {
-                command: 'vs-journal.previewEntry',
+                command: 'vsJournal.previewEntry',
                 title: 'Preview Entry',
                 arguments: [{
                     filePath: file.filePath,

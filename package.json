@@ -35,27 +35,32 @@
         "title": "VS Journal: Dump Tag Diagnostics"
       },
       {
-        "command": "vs-journal.newEntry",
+        "command": "vsJournal.insertMarkdownTable",
+        "title": "%command.insertMarkdownTable%",
+        "enablement": "vsJournal.journalFile && config.vsJournal.markdownEditing.enabled"
+      },
+      {
+        "command": "vsJournal.newEntry",
         "title": "%command.newEntry%",
         "icon": "$(new-file)"
       },
       {
-        "command": "vs-journal.newEntryFromUserTag",
+        "command": "vsJournal.newEntryFromUserTag",
         "title": "%command.newEntryFromUserTag%",
         "icon": "$(new-file)"
       },
       {
-        "command": "vs-journal.previewEntry",
+        "command": "vsJournal.previewEntry",
         "title": "%command.previewEntry%",
         "icon": "$(preview)"
       },
       {
-        "command": "vs-journal.selectJournalDir",
+        "command": "vsJournal.selectJournalDir",
         "title": "%command.selectJournalDir%",
         "icon": "$(gear)"
       },
       {
-        "command": "vs-journal.addVirtualTag",
+        "command": "vsJournal.addVirtualTag",
         "title": "%command.addVirtualTag%",
         "icon": "$(tag)"
       },
@@ -266,44 +271,47 @@
     "menus": {
       "view/title": [
         {
-          "command": "vs-journal.newEntry",
+          "command": "vsJournal.newEntry",
           "when": "view == VSJournal.TagTree",
           "group": "navigation@1"
         },
         {
-          "command": "vs-journal.previewEntry",
+          "command": "vsJournal.previewEntry",
           "when": "view == VSJournal.TagTree",
           "group": "navigation@2"
         },
         {
-          "command": "vs-journal.addVirtualTag",
+          "command": "vsJournal.addVirtualTag",
           "when": "view == VSJournal.TagTree",
           "group": "navigation@3"
         }
       ],
       "commandPalette": [
         {
-          "command": "vs-journal.newEntry"
+          "command": "vsJournal.insertMarkdownTable"
         },
         {
-          "command": "vs-journal.previewEntry",
+          "command": "vsJournal.newEntry"
+        },
+        {
+          "command": "vsJournal.previewEntry",
           "when": "view.VSJournal.TagTree.visible"
         },
         {
-          "command": "vs-journal.selectJournalDir"
+          "command": "vsJournal.selectJournalDir"
         },
         {
-          "command": "vs-journal.addVirtualTag",
+          "command": "vsJournal.addVirtualTag",
           "when": "view.VSJournal.TagTree.visible"
         },
         {
-          "command": "vs-journal.newEntryFromUserTag",
+          "command": "vsJournal.newEntryFromUserTag",
           "when": "false"
         }
       ],
       "view/item/context": [
         {
-          "command": "vs-journal.newEntryFromUserTag",
+          "command": "vsJournal.newEntryFromUserTag",
           "when": "view == VSJournal.TagTree && viewItem =~ /^tag:user(:|$)/",
           "group": "0_create"
         },
@@ -363,12 +371,12 @@
     },
     "keybindings": [
       {
-        "command": "vs-journal.newEntry",
+        "command": "vsJournal.newEntry",
         "key": "ctrl+alt+n",
         "mac": "cmd+option+n"
       },
       {
-        "command": "vs-journal.previewEntry",
+        "command": "vsJournal.previewEntry",
         "when": "view.VSJournal.TagTree.visible",
         "key": "ctrl+alt+p",
         "mac": "cmd+option+p"
@@ -390,6 +398,12 @@
         "when": "editorTextFocus && vsJournal.journalFile",
         "key": "ctrl+alt+shift+i",
         "mac": "cmd+option+shift+i"
+      },
+      {
+        "command": "vsJournal.insertMarkdownTable",
+        "when": "editorTextFocus && vsJournal.journalFile && config.vsJournal.markdownEditing.enabled",
+        "key": "ctrl+alt+t",
+        "mac": "cmd+option+t"
       },
       {
         "command": "vsJournal._indentMarkdownListItem",

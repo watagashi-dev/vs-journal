@@ -47,6 +47,11 @@ import {
     getMarkdownTableCellPosition
 } from './services/markdownTable';
 import {
+    createMarkdownTableInsertion,
+    createMarkdownTableTemplate,
+    parseMarkdownTableColumnCount
+} from './services/markdownTableInsertion';
+import {
     clearCursorLine,
     setCursorLine,
     systemTagIndexMap, userTagIndexMap, virtualTagIndexMap,
@@ -867,6 +872,64 @@ export async function activate(context: vscode.ExtensionContext) {
         );
     };
 
+    const insertMarkdownTable = async (): Promise<void> => {
+        const editor = vscode.window.activeTextEditor;
+        if (!editor
+            || editor.document.languageId !== 'markdown'
+            || !isJournalFile(editor.document)
+            || !vscode.workspace.getConfiguration('vsJournal')
+                .get<boolean>('markdownEditing.enabled', true)
+            || editor.selections.length !== 1) {
+            return;
+        }
+
+        const position = editor.selection.active;
+        const lines = editor.document.getText().split(/\r?\n/);
+        if (isMarkdownTableLine(lines, position.line)) {
+            void vscode.window.showInformationMessage(
+                vscode.l10n.t('Cannot insert a table inside an existing table.')
+            );
+            return;
+        }
+
+        const input = await vscode.window.showInputBox({
+            prompt: vscode.l10n.t('Enter the number of table columns (1–20).'),
+            value: '3',
+            validateInput: value => parseMarkdownTableColumnCount(value) === undefined
+                ? vscode.l10n.t('Enter a whole number from 1 to 20.')
+                : undefined
+        });
+        if (input === undefined) {
+            return;
+        }
+
+        const columnCount = parseMarkdownTableColumnCount(input);
+        if (columnCount === undefined) {
+            return;
+        }
+
+        const template = createMarkdownTableTemplate(columnCount);
+        const eol = editor.document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+        const insertion = createMarkdownTableInsertion(
+            lines[position.line],
+            position.character,
+            template,
+            eol
+        );
+        const cursorOffset = editor.document.offsetAt(position)
+            + insertion.cursorOffset;
+        const inserted = await editor.edit(editBuilder => {
+            editBuilder.insert(position, insertion.text);
+        });
+        if (!inserted) {
+            return;
+        }
+
+        const cursor = editor.document.positionAt(cursorOffset);
+        editor.selection = new vscode.Selection(cursor, cursor);
+        updateMarkdownListContext(editor);
+    };
+
     setExtensionContext(context);
     const stateService = new StateService(context.globalState);
     await stateService.initialize();
@@ -928,7 +991,7 @@ export async function activate(context: vscode.ExtensionContext) {
             const shortDir = dir.length > 40 ? '…' + dir.slice(-37) : dir;
             statusBar.text = `VS Journal: ${shortDir}`;
             statusBar.tooltip = dir;
-            statusBar.command = 'vs-journal.selectJournalDir';
+            statusBar.command = 'vsJournal.selectJournalDir';
             statusBar.show();
         } else {
             statusBar.hide();
@@ -1372,6 +1435,10 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
         vscode.commands.registerCommand(
+            'vsJournal.insertMarkdownTable',
+            insertMarkdownTable
+        ),
+        vscode.commands.registerCommand(
             'vsJournal.dumpTagDiagnostics',
             () => {
                 const lines: string[] = [];
@@ -1559,11 +1626,11 @@ export async function activate(context: vscode.ExtensionContext) {
                 tagDiagnosticsChannel.show(true);
             }
         ),
-        vscode.commands.registerCommand('vs-journal.newEntry', async () => {
+        vscode.commands.registerCommand('vsJournal.newEntry', async () => {
             await createNewEntry();
         }),
         /*
-                vscode.commands.registerCommand('vs-journal.newEntry', async () => {
+                vscode.commands.registerCommand('vsJournal.newEntry', async () => {
                     let doc: vscode.TextDocument;
                     let position: vscode.Position;
                     const config = getConfig();
@@ -1597,7 +1664,7 @@ export async function activate(context: vscode.ExtensionContext) {
                 }),
         */
         vscode.commands.registerCommand(
-            'vs-journal.newEntryFromUserTag',
+            'vsJournal.newEntryFromUserTag',
             async (item: {
                 type?: string;
                 sectionKey?: string;
@@ -1616,7 +1683,7 @@ export async function activate(context: vscode.ExtensionContext) {
             }
         ),
 
-        vscode.commands.registerCommand('vs-journal.previewEntry', async (arg?: unknown) => {
+        vscode.commands.registerCommand('vsJournal.previewEntry', async (arg?: unknown) => {
             let filePath: string | undefined;
             let context: PreviewContext | undefined;
             let scrollLine: number | undefined;
@@ -1683,7 +1750,7 @@ export async function activate(context: vscode.ExtensionContext) {
             });
         }),
 
-        vscode.commands.registerCommand('vs-journal.selectJournalDir', async () => {
+        vscode.commands.registerCommand('vsJournal.selectJournalDir', async () => {
             const root = getWorkspaceRoot();
             const folderUri = await vscode.window.showOpenDialog({
                 canSelectFolders: true,
@@ -1727,7 +1794,7 @@ export async function activate(context: vscode.ExtensionContext) {
             });
         }),
 
-        vscode.commands.registerCommand('vs-journal.addVirtualTag', async () => {
+        vscode.commands.registerCommand('vsJournal.addVirtualTag', async () => {
             const config = vscode.workspace.getConfiguration('vsJournal');
             const caseSensitive = config.get<boolean>('virtualTags.caseSensitive', true);
 
@@ -2043,6 +2110,45 @@ export async function activate(context: vscode.ExtensionContext) {
                 }
             },
             ' ', '-'
+        )
+    );
+
+    // Keep legacy command IDs available for existing user keybindings and integrations.
+    context.subscriptions.push(
+        vscode.commands.registerCommand(
+            'vs-journal.newEntry',
+            (...args: unknown[]) => vscode.commands.executeCommand(
+                'vsJournal.newEntry',
+                ...args
+            )
+        ),
+        vscode.commands.registerCommand(
+            'vs-journal.newEntryFromUserTag',
+            (...args: unknown[]) => vscode.commands.executeCommand(
+                'vsJournal.newEntryFromUserTag',
+                ...args
+            )
+        ),
+        vscode.commands.registerCommand(
+            'vs-journal.previewEntry',
+            (...args: unknown[]) => vscode.commands.executeCommand(
+                'vsJournal.previewEntry',
+                ...args
+            )
+        ),
+        vscode.commands.registerCommand(
+            'vs-journal.selectJournalDir',
+            (...args: unknown[]) => vscode.commands.executeCommand(
+                'vsJournal.selectJournalDir',
+                ...args
+            )
+        ),
+        vscode.commands.registerCommand(
+            'vs-journal.addVirtualTag',
+            (...args: unknown[]) => vscode.commands.executeCommand(
+                'vsJournal.addVirtualTag',
+                ...args
+            )
         )
     );
 
