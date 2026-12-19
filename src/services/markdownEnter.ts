@@ -13,6 +13,18 @@ export type MarkdownEnterResult = {
     cursorCharacter: number;
 };
 
+export function getOrderedListNormalizeTargetLine(
+    lineNumber: number,
+    lineCount: number,
+    operation: 'indent' | 'outdent'
+): number | undefined {
+    if (operation === 'outdent') {
+        return lineNumber < lineCount ? lineNumber : undefined;
+    }
+
+    return lineNumber < lineCount ? lineNumber : undefined;
+}
+
 type OpenFence = {
     marker: string;
     length: number;
@@ -136,13 +148,16 @@ export function getOrderedListNormalizeEdits(
         return [];
     }
 
-    const siblingItems = tokens.filter(token =>
-        token.type === 'list_item_open'
-        && token.level === listToken.level + 1
-        && token.map
-        && token.map[0] >= listToken.map![0]
-        && token.map[0] < listToken.map![1]
+    const listTokenIndex = tokens.indexOf(listToken);
+    const listCloseIndex = tokens.findIndex((token, index) =>
+        index > listTokenIndex
+        && token.type === 'ordered_list_close'
+        && token.level === listToken.level
     );
+    const siblingItems = tokens.slice(listTokenIndex + 1, listCloseIndex)
+        .filter(token => token.type === 'list_item_open'
+            && token.level === listToken.level + 1
+            && token.map);
     const firstLine = siblingItems[0]?.map?.[0];
     const firstMarker = firstLine === undefined
         ? undefined
@@ -160,6 +175,72 @@ export function getOrderedListNormalizeEdits(
         }
 
         const markerMatch = lines[itemLine].match(/^([ \t]*(?:>[ \t]*)*)(\d+)([.)])(?=[ \t])/);
+        if (!markerMatch) {
+            continue;
+        }
+
+        const nextText = nextNumber.toString().padStart(markerMatch[2].length, '0');
+        if (markerMatch[2] !== nextText) {
+            const digitStart = markerMatch[1].length;
+            edits.push({
+                line: itemLine,
+                startCharacter: digitStart,
+                endCharacter: digitStart + markerMatch[2].length,
+                text: nextText
+            });
+        }
+        nextNumber++;
+    }
+
+    return edits;
+}
+
+export function getOrderedListNormalizeEditsAfterOutdent(
+    linesBeforeOutdent: readonly string[],
+    targetLine: number
+): MarkdownEnterEdit[] {
+    const tokens = markdownParser.parse(linesBeforeOutdent.join('\n'), {});
+    const listToken = tokens
+        .filter(token => token.type === 'ordered_list_open'
+            && token.map
+            && token.map[0] <= targetLine
+            && targetLine < token.map[1])
+        .sort((left, right) => right.level - left.level)[0];
+
+    if (!listToken?.map) {
+        return [];
+    }
+
+    const listTokenIndex = tokens.indexOf(listToken);
+    const listCloseIndex = tokens.findIndex((token, index) =>
+        index > listTokenIndex
+        && token.type === 'ordered_list_close'
+        && token.level === listToken.level
+    );
+    const siblingItems = tokens.slice(listTokenIndex + 1, listCloseIndex)
+        .filter(token => token.type === 'list_item_open'
+            && token.level === listToken.level + 1
+            && token.map);
+    const targetIndex = siblingItems.findIndex(token =>
+        token.map?.[0] === targetLine
+    );
+    const targetMarker = linesBeforeOutdent[targetLine]
+        ?.match(/^([ \t]*(?:>[ \t]*)*)(\d+)([.)])(?=[ \t])/);
+
+    if (targetIndex < 0 || !targetMarker) {
+        return [];
+    }
+
+    let nextNumber = BigInt(targetMarker[2]);
+    const edits: MarkdownEnterEdit[] = [];
+    for (const token of siblingItems.slice(targetIndex + 1)) {
+        const itemLine = token.map?.[0];
+        if (itemLine === undefined) {
+            continue;
+        }
+
+        const markerMatch = linesBeforeOutdent[itemLine]
+            .match(/^([ \t]*(?:>[ \t]*)*)(\d+)([.)])(?=[ \t])/);
         if (!markerMatch) {
             continue;
         }

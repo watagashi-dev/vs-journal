@@ -2,6 +2,8 @@ import * as assert from 'assert';
 import {
     getMarkdownEnterResult,
     getMarkdownListIndentEdit,
+    getOrderedListNormalizeEditsAfterOutdent,
+    getOrderedListNormalizeTargetLine,
     getOrderedListNormalizeEdits,
     isMarkdownListLine
 } from '../services/markdownEnter';
@@ -105,6 +107,68 @@ suite('Markdown Enter Helpers', () => {
                 true
             ),
             [{ line: 3, startCharacter: 0, endCharacter: 1, text: '3' }]
+        );
+    });
+
+    test('renumbers the outer list after outdenting an ordered item', () => {
+        assert.deepStrictEqual(
+            getOrderedListNormalizeEdits(
+                ['1. first', '    1. nested', '3. third', ''],
+                2,
+                true
+            ),
+            [{ line: 2, startCharacter: 0, endCharacter: 1, text: '2' }]
+        );
+    });
+
+    test('renumbers the nested list after outdenting an ordered item', () => {
+        assert.deepStrictEqual(
+            getOrderedListNormalizeEdits(
+                ['1. first', '    1. nested', '    3. nested third', '2. second', ''],
+                1
+            ),
+            [{ line: 2, startCharacter: 4, endCharacter: 5, text: '2' }]
+        );
+    });
+
+    test('renumbers the remaining nested items after outdenting the first item', () => {
+        assert.deepStrictEqual(
+            getOrderedListNormalizeEditsAfterOutdent(
+                ['1. first', '    1. nested', '    2. nested next', '    3. nested last', ''],
+                1
+            ),
+            [
+                { line: 2, startCharacter: 4, endCharacter: 5, text: '1' },
+                { line: 3, startCharacter: 4, endCharacter: 5, text: '2' }
+            ]
+        );
+    });
+
+    test('uses the moved line as the normalization target after indenting', () => {
+        assert.strictEqual(
+            getOrderedListNormalizeTargetLine(1, 4, 'indent'),
+            1
+        );
+    });
+
+    test('uses the moved line as the normalization target after outdenting', () => {
+        assert.strictEqual(
+            getOrderedListNormalizeTargetLine(1, 4, 'outdent'),
+            1
+        );
+    });
+
+    test('normalizes the last line after indenting', () => {
+        assert.strictEqual(
+            getOrderedListNormalizeTargetLine(2, 3, 'indent'),
+            2
+        );
+    });
+
+    test('normalizes the last line after outdenting', () => {
+        assert.strictEqual(
+            getOrderedListNormalizeTargetLine(2, 3, 'outdent'),
+            2
         );
     });
 

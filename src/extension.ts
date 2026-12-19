@@ -34,6 +34,8 @@ import { getHighlightLanguageCompletionItems } from './services/highlightLanguag
 import {
     getMarkdownEnterResult,
     getMarkdownListIndentEdit,
+    getOrderedListNormalizeEditsAfterOutdent,
+    getOrderedListNormalizeTargetLine,
     getOrderedListNormalizeEdits,
     isMarkdownListLine
 } from './services/markdownEnter';
@@ -1061,10 +1063,6 @@ export async function activate(context: vscode.ExtensionContext) {
                 continue;
             }
 
-            // Markdown table delimiter row
-            //            if (/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/.test(lineText)) {
-            //                continue;
-            //            }
             if (isTableDelimiterRow(lineText)) {
                 continue;
             }
@@ -1200,6 +1198,35 @@ export async function activate(context: vscode.ExtensionContext) {
         );
     };
 
+    async function normalizeOrderedListAfterIndent(
+        editor: vscode.TextEditor,
+        targetLine: number
+    ): Promise<void> {
+        const lines = editor.document.getText().split(/\r?\n/);
+        const renumberEdits = getOrderedListNormalizeEdits(
+            lines,
+            targetLine
+        );
+
+        if (renumberEdits.length === 0) {
+            return;
+        }
+
+        await editor.edit(editBuilder => {
+            for (const edit of renumberEdits) {
+                editBuilder.replace(
+                    new vscode.Range(
+                        edit.line,
+                        edit.startCharacter,
+                        edit.line,
+                        edit.endCharacter
+                    ),
+                    edit.text
+                );
+            }
+        });
+    }
+
     // --- Command Registration ---
     context.subscriptions.push(
         tagDiagnosticsChannel,
@@ -1242,27 +1269,33 @@ export async function activate(context: vscode.ExtensionContext) {
                         );
                     });
 
+                    const normalizeTargetLine = getOrderedListNormalizeTargetLine(
+                        lineNumber,
+                        editor.document.lineCount,
+                        'indent'
+                    );
                     if (applied && wasOrderedListItem
-                        && lineNumber + 1 < editor.document.lineCount) {
-                        const renumberEdits = getOrderedListNormalizeEdits(
-                            editor.document.getText().split(/\r?\n/),
-                            lineNumber + 1,
-                            true
-                        );
-                        if (renumberEdits.length > 0) {
-                            await editor.edit(editBuilder => {
-                                for (const edit of renumberEdits) {
-                                    editBuilder.replace(
-                                        new vscode.Range(
+                        && normalizeTargetLine !== undefined) {
+                        await normalizeOrderedListAfterIndent(editor, normalizeTargetLine);
+                        const parentTargetLine = lineNumber + 1;
+                        if (parentTargetLine < editor.document.lineCount) {
+                            const parentEdits = getOrderedListNormalizeEdits(
+                                editor.document.getText().split(/\r?\n/),
+                                parentTargetLine,
+                                true
+                            );
+                            if (parentEdits.length > 0) {
+                                await editor.edit(editBuilder => {
+                                    for (const edit of parentEdits) {
+                                        editBuilder.replace(new vscode.Range(
                                             edit.line,
                                             edit.startCharacter,
                                             edit.line,
                                             edit.endCharacter
-                                        ),
-                                        edit.text
-                                    );
-                                }
-                            });
+                                        ), edit.text);
+                                    }
+                                });
+                            }
                         }
                     }
                 }
@@ -1291,6 +1324,7 @@ export async function activate(context: vscode.ExtensionContext) {
                     true
                 );
                 if (indent) {
+                    const linesBeforeOutdent = [...lines];
                     const wasOrderedListItem = /^[ \t]*(?:>[ \t]*)*\d+[.)][ \t]+/.test(
                         editor.document.lineAt(lineNumber).text
                     );
@@ -1306,12 +1340,23 @@ export async function activate(context: vscode.ExtensionContext) {
                         );
                     });
 
-                    if (applied && wasOrderedListItem) {
-                        const renumberEdits = getOrderedListNormalizeEdits(
+                    const normalizeTargetLine = getOrderedListNormalizeTargetLine(
+                        lineNumber,
+                        editor.document.lineCount,
+                        'outdent'
+                    );
+                    if (applied && wasOrderedListItem
+                        && normalizeTargetLine !== undefined) {
+                        const parentEdits = getOrderedListNormalizeEdits(
                             editor.document.getText().split(/\r?\n/),
-                            lineNumber,
+                            normalizeTargetLine,
                             true
                         );
+                        const childEdits = getOrderedListNormalizeEditsAfterOutdent(
+                            linesBeforeOutdent,
+                            normalizeTargetLine
+                        );
+                        const renumberEdits = [...parentEdits, ...childEdits];
                         if (renumberEdits.length > 0) {
                             await editor.edit(editBuilder => {
                                 for (const edit of renumberEdits) {
