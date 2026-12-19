@@ -346,17 +346,17 @@
       "editor/context": [
         {
           "command": "vsJournal.paste",
-          "when": "editorTextFocus && resourceExtname == .md",
+          "when": "editorTextFocus && vsJournal.journalFile",
           "group": "z_vsjournal@1"
         },
         {
           "command": "vsJournal.insertFile",
-          "when": "editorTextFocus && resourceExtname == .md",
+          "when": "editorTextFocus && vsJournal.journalFile",
           "group": "z_vsjournal@2"
         },
         {
           "command": "vsJournal.insertFolder",
-          "when": "editorTextFocus && resourceExtname == .md",
+          "when": "editorTextFocus && vsJournal.journalFile",
           "group": "z_vsjournal@3"
         }
       ]
