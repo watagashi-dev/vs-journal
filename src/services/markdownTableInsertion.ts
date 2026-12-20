@@ -15,8 +15,8 @@ export function parseMarkdownTableColumnCount(value: string): number | undefined
 }
 
 export function createMarkdownTableTemplate(columnCount: number): string {
-    const emptyRow = `|${'  |'.repeat(columnCount)}`;
-    const delimiterRow = `|${' --- |'.repeat(columnCount)}`;
+    const emptyRow = `|${' |'.repeat(columnCount)}`;
+    const delimiterRow = `|${' - |'.repeat(columnCount)}`;
     return `${emptyRow}\n${delimiterRow}\n${emptyRow}`;
 }
 

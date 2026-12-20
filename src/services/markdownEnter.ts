@@ -1,4 +1,9 @@
 import MarkdownIt from 'markdown-it';
+import {
+    getMarkdownTableCellIndex,
+    getMarkdownTableCellRanges,
+    getMarkdownTableRange
+} from './markdownTable';
 
 export type MarkdownEnterEdit = {
     line: number;
@@ -467,5 +472,58 @@ export function getMarkdownEnterResult(
     }
 
     return undefined;
+}
+
+export function getMarkdownTableEnterResult(
+    lines: readonly string[],
+    lineIndex: number,
+    character: number,
+    eol = '\n'
+): MarkdownEnterResult | undefined {
+    const tableRange = getMarkdownTableRange(lines, lineIndex);
+    if (!tableRange) {
+        return undefined;
+    }
+
+    const line = lines[lineIndex];
+    if (/^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$/.test(line)) {
+        return undefined;
+    }
+
+    const ranges = getMarkdownTableCellRanges(line);
+    const isAtLineEnd = character >= line.trimEnd().length;
+    const cellIndex = isAtLineEnd
+        ? 0
+        : getMarkdownTableCellIndex(ranges, character);
+    if (cellIndex < 0) {
+        return undefined;
+    }
+
+    const isHeader = lineIndex === tableRange.startLine;
+    if (!isHeader && lineIndex === tableRange.endLine - 1) {
+        return undefined;
+    }
+
+    const insertionLine = isHeader ? lineIndex + 2 : lineIndex + 1;
+
+    const columnCount = ranges.length;
+    const hasOuterPipes = /^\s*\|/.test(line)
+        && /\|\s*$/.test(line);
+    const emptyRow = hasOuterPipes
+        ? `|${Array.from({ length: columnCount }, () => ' ').join('|')}|`
+        : Array.from({ length: columnCount }, () => ' ').join(' | ');
+
+    return {
+        edits: [{
+            line: insertionLine,
+            startCharacter: 0,
+            endCharacter: 0,
+            text: `${emptyRow}${eol}`
+        }],
+        cursorLine: insertionLine,
+        cursorCharacter: hasOuterPipes
+            ? 2 + cellIndex * 2
+            : (cellIndex === 0 ? 0 : 3 + (cellIndex - 1) * 4)
+    };
 }
 

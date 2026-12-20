@@ -10,14 +10,14 @@ suite('Markdown Table Insertion Helpers', () => {
     test('generates a one-column table', () => {
         assert.strictEqual(
             createMarkdownTableTemplate(1),
-            '|  |\n| --- |\n|  |'
+            '| |\n| - |\n| |'
         );
     });
 
     test('generates a three-column table', () => {
         assert.strictEqual(
             createMarkdownTableTemplate(3),
-            '|  |  |  |\n| --- | --- | --- |\n|  |  |  |'
+            '| | | |\n| - | - | - |\n| | | |'
         );
     });
 
@@ -47,12 +47,12 @@ suite('Markdown Table Insertion Helpers', () => {
         );
         assert.strictEqual(
             insertion.text,
-            '\r\n|  |  |  |\r\n| --- | --- | --- |\r\n|  |  |  |\r\n'
+            '\r\n| | | |\r\n| - | - | - |\r\n| | | |\r\n'
         );
         assert.strictEqual(insertion.cursorOffset, 4);
         assert.strictEqual(
             insertion.text.slice(insertion.cursorOffset),
-            ' |  |  |\r\n| --- | --- | --- |\r\n|  |  |  |\r\n'
+            ' | | |\r\n| - | - | - |\r\n| | | |\r\n'
         );
     });
 
@@ -63,7 +63,7 @@ suite('Markdown Table Insertion Helpers', () => {
             createMarkdownTableTemplate(1),
             '\n'
         );
-        assert.strictEqual(insertion.text, '|  |\n| --- |\n|  |');
+        assert.strictEqual(insertion.text, '| |\n| - |\n| |');
         assert.strictEqual(insertion.cursorOffset, 2);
     });
 

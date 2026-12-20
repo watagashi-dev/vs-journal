@@ -1,6 +1,7 @@
 import * as assert from 'assert';
 import {
     getMarkdownEnterResult,
+    getMarkdownTableEnterResult,
     getMarkdownListIndentEdit,
     getOrderedListNormalizeEditsAfterOutdent,
     getOrderedListNormalizeTargetLine,
@@ -9,6 +10,87 @@ import {
 } from '../services/markdownEnter';
 
 suite('Markdown Enter Helpers', () => {
+    test('inserts an empty row after a middle data row and keeps the cell column', () => {
+        const lines = [
+            '| Name | Age | City |',
+            '| --- | --- | --- |',
+            '| Tanaka | 30 | Tokyo |',
+            '| Sato | 25 | Osaka |',
+            '| Suzuki | 40 | Nagoya |',
+            ''
+        ];
+        const result = getMarkdownTableEnterResult(lines, 3, 13);
+
+        assert.ok(result);
+        assert.strictEqual(result.cursorLine, 4);
+        assert.strictEqual(result.cursorCharacter, 4);
+        assert.strictEqual(result.edits[0].text, '| | | |\n');
+    });
+
+    test('inserts after the first and last data rows while preserving row text', () => {
+        const lines = [
+            '| A | B |', '| - | - |', '| one | two |', '| last | row |', ''
+        ];
+
+        assert.strictEqual(
+            getMarkdownTableEnterResult(lines, 2, 4)?.cursorLine,
+            3
+        );
+        assert.strictEqual(
+            getMarkdownTableEnterResult(lines, 3, 4),
+            undefined
+        );
+        assert.strictEqual(lines[2], '| one | two |');
+        assert.strictEqual(lines[3], '| last | row |');
+    });
+
+    test('inserts after the delimiter when Enter is in the header', () => {
+        const result = getMarkdownTableEnterResult(
+            ['| A | B |', '| - | - |', '| one | two |', ''],
+            0,
+            2
+        );
+
+        assert.ok(result);
+        assert.strictEqual(result.cursorLine, 2);
+        assert.strictEqual(result.edits[0].text, '| | |\n');
+    });
+
+    test('starts in the first cell when Enter is at the end of a table row', () => {
+        const withOuterPipes = getMarkdownTableEnterResult(
+            ['| A | B |', '| - | - |', '| one | two |', '| next | row |', ''],
+            2,
+            '| one | two |'.length
+        );
+        const withoutOuterPipes = getMarkdownTableEnterResult(
+            ['A | B', '--- | ---', 'one | two', 'next | row', ''],
+            2,
+            'one | two'.length
+        );
+
+        assert.strictEqual(withOuterPipes?.cursorCharacter, 2);
+        assert.strictEqual(withoutOuterPipes?.cursorCharacter, 0);
+    });
+
+    test('ignores delimiter rows and supports tables without outer pipes', () => {
+        assert.strictEqual(
+            getMarkdownTableEnterResult(
+                ['| A | B |', '| - | - |', '| one | two |', ''],
+                1,
+                3
+            ),
+            undefined
+        );
+        const result = getMarkdownTableEnterResult(
+            ['A | B', '--- | ---', 'one | two', 'more | data', ''],
+            2,
+            6
+        );
+        assert.ok(result);
+        assert.strictEqual(result.edits[0].text, '  |  |\n');
+        assert.strictEqual(result.cursorCharacter, 3);
+    });
+
     test('continues unordered lists', () => {
         assert.deepStrictEqual(
             getMarkdownEnterResult(['- item', ''], 1),

@@ -33,6 +33,7 @@ import {
 import { getHighlightLanguageCompletionItems } from './services/highlightLanguageCompletion';
 import {
     getMarkdownEnterResult,
+    getMarkdownTableEnterResult,
     getMarkdownListIndentEdit,
     getOrderedListNormalizeEditsAfterOutdent,
     getOrderedListNormalizeTargetLine,
@@ -2325,32 +2326,91 @@ export async function activate(context: vscode.ExtensionContext) {
                     const isListOrQuoteLine =
                         /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])[ \t]+/.test(previousLine)
                         || /^[ \t]*(?:>[ \t]*)+/.test(previousLine);
-                    const enterResult = isListOrQuoteLine
-                        ? getMarkdownEnterResult(
-                            event.document.getText().split(/\r?\n/),
-                            position.line
-                        )
-                        : undefined;
+                    const lines = event.document.getText().split(/\r?\n/);
+                    const changeOffset = insertedCharacter.rangeOffset;
+                    const originalPosition = previousText === undefined
+                        ? undefined
+                        : event.document.validatePosition(
+                            event.document.positionAt(changeOffset)
+                        );
+                    const originalLine = previousText === undefined
+                        ? position.line - 1
+                        : previousText.slice(0, changeOffset)
+                            .split(/\r?\n/).length - 1;
+                    const tableEnterLines = previousText === undefined
+                        ? lines
+                        : previousText.split(/\r?\n/);
+                    const enterResult = getMarkdownTableEnterResult(
+                        tableEnterLines,
+                        originalLine,
+                        originalPosition?.character ?? Math.max(0, position.character - 1),
+                        event.document.eol === vscode.EndOfLine.CRLF
+                            ? '\r\n'
+                            : '\n'
+                    ) ?? (isListOrQuoteLine
+                        ? getMarkdownEnterResult(lines, position.line)
+                        : undefined);
 
                     if (enterResult) {
-                        void editor.edit(editBuilder => {
-                            for (const edit of enterResult.edits) {
+                        const tableResult = getMarkdownTableEnterResult(
+                            tableEnterLines,
+                            originalLine,
+                            originalPosition?.character
+                                ?? Math.max(0, position.character - 1),
+                            event.document.eol === vscode.EndOfLine.CRLF
+                                ? '\r\n'
+                                : '\n'
+                        );
+                        const editPromise = editor.edit(editBuilder => {
+                            if (tableResult && previousText !== undefined) {
+                                const originalLineText = tableEnterLines[originalLine];
+                                const nextLine = event.document.lineAt(position.line);
+                                const emptyRow = tableResult.edits[0].text
+                                    .replace(/\r?\n$/, '');
+                                const eol = event.document.eol === vscode.EndOfLine.CRLF
+                                    ? '\r\n'
+                                    : '\n';
+                                const isHeader = originalLine === getMarkdownTableRange(
+                                    tableEnterLines,
+                                    originalLine
+                                )?.startLine;
+                                const replacementText = isHeader
+                                    ? `${originalLineText}${eol}${tableEnterLines[originalLine + 1]}${eol}${emptyRow}`
+                                    : `${originalLineText}${eol}${emptyRow}`;
                                 editBuilder.replace(
                                     new vscode.Range(
-                                        edit.line,
-                                        edit.startCharacter,
-                                        edit.line,
-                                        edit.endCharacter
+                                        originalLine,
+                                        0,
+                                        position.line,
+                                        nextLine.text.length
                                     ),
-                                    edit.text
+                                    replacementText
                                 );
+                            } else {
+                                for (const edit of enterResult.edits) {
+                                    editBuilder.replace(
+                                        new vscode.Range(
+                                            edit.line,
+                                            edit.startCharacter,
+                                            edit.line,
+                                            edit.endCharacter
+                                        ),
+                                        edit.text
+                                    );
+                                }
                             }
-                        }).then(applied => {
+                        });
+                        void editPromise.then(applied => {
                             if (applied && editor.document === event.document) {
-                                const cursor = new vscode.Position(
-                                    enterResult.cursorLine,
-                                    enterResult.cursorCharacter
-                                );
+                                const cursor = tableResult && previousText !== undefined
+                                    ? new vscode.Position(
+                                        tableResult.cursorLine,
+                                        tableResult.cursorCharacter
+                                    )
+                                    : new vscode.Position(
+                                        enterResult.cursorLine,
+                                        enterResult.cursorCharacter
+                                    );
                                 editor.selection = new vscode.Selection(cursor, cursor);
                             }
                         });
