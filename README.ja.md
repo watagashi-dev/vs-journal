@@ -69,6 +69,18 @@ VS Journal は高速に動作することを最優先に設計されています
 - データのポータビリティが高く、他ツールへの移行やバックアップも容易です
 - フォルダ階層による管理にも対応しています
 
+#### Markdown 編集補助
+
+入力をスムーズにする Markdown 編集補助機能を利用できます。
+
+- リストや引用行で Enter を押すと次の行にも書式を引き継ぎ、空の項目で押すとリストや引用を終了します。
+- リスト項目では Tab／Shift+Tab でインデントを調整できます。
+- Markdown テーブル内では Tab／Shift+Tab でセルを移動できます。最後のセルで Tab を押すと行を追加し、Enter を押すと現在の行の直後に空行を挿入します。
+- **VS Journal: Insert Markdown Table** コマンドで、1〜20列のテーブルを挿入できます（既定は3列）。
+- コードフェンスの言語名を入力すると候補が表示されます。
+
+これらの機能は `vsJournal.markdownEditing.enabled` で有効／無効を切り替えられます（既定は有効です）。
+
 ---
 
 ### 3. ハッシュタグによる整理
@@ -418,6 +430,7 @@ Cmd+Option+P (Mac)
 | VS Journal: Preview Entry            | メモをプレビュー |
 | VS Journal: Select Journal Directory | 保存フォルダ変更 |
 | VS Journal: Add Virtual Tag         | 仮想タグを追加   |
+| VS Journal: Insert Markdown Table   | 列数を指定して Markdown テーブルを挿入 |
 
 ---
 
@@ -430,6 +443,7 @@ Cmd+Option+P (Mac)
 | 画像貼り付け | Ctrl+Alt+V | Cmd+Option+V |
 | ファイルリンク挿入 | Ctrl+Alt+I | Cmd+Option+I |
 | フォルダーリンク挿入 | Ctrl+Alt+Shift+I | Cmd+Option+Shift+I |
+| Markdown テーブル挿入 | Ctrl+Alt+T | Cmd+Option+T |
 
 ---
 
@@ -448,6 +462,7 @@ Cmd+Option+P (Mac)
 | vsJournal.folderStructure | 新規メモの保存フォルダ構造 | flat |
 | vsJournal.paste.saveLocation | 貼り付け画像保存先 | structured |
 | vsJournal.internalOpenExtensions | VS Code内部で開く拡張子 | [".md"] |
+| vsJournal.markdownEditing.enabled | Markdown 編集補助を有効化 | true |
 
 `confirmDeleteVirtualTag` を有効にすると、
 仮想タグ削除時に確認ダイアログが表示されます。
@@ -473,7 +488,8 @@ Cmd+Option+P (Mac)
   "vsJournal.internalOpenExtensions": [
     ".md",
     ".txt"
-  ]
+  ],
+  "vsJournal.markdownEditing.enabled": true
 }
 ```
 

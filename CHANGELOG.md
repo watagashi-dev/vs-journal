@@ -1,5 +1,22 @@
 # Change Log
 
+## [0.8.0] - 2026-12-xx
+
+### Added
+- Add Markdown editing helpers for continuing and managing lists and block quotes with Enter and Tab.
+- Add Markdown table cell navigation with Tab and Shift+Tab, including appending a row from the last cell.
+- Add a command to insert Markdown tables with a configurable column count.
+- Add language completion for code fences.
+
+### Improved
+- Insert empty table rows with Enter while preserving the current row and placing the cursor in the corresponding cell.
+- Use single spaces in empty cells and delimiter cells when inserting a Markdown table.
+- Improve Markdown table cell navigation and ordered list numbering after indentation changes.
+
+### Fixed
+- Fix virtual tag members remaining in the tree after their file is removed.
+- Fix context menu behavior for the “When Phrase” feature.
+
 ## [0.7.4] - 2026-12-14
 
 ### Added

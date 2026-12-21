@@ -105,6 +105,18 @@ All notes are stored as standard `.md` files.
 - High portability
 - Supports organization using folder hierarchies
 
+#### Markdown Editing Helpers
+
+Optional editing helpers make common Markdown tasks quicker while you write:
+
+- Press `Enter` in a list or block quote to continue it; press it on an empty item to leave the list or quote.
+- Use `Tab` and `Shift+Tab` to indent or outdent list items.
+- In a Markdown table, use `Tab` and `Shift+Tab` to move between cells. Press `Tab` in the last cell to append a row, or press `Enter` to insert a row after the current one.
+- Run **VS Journal: Insert Markdown Table** to create a table with 1–20 columns. The default is 3 columns.
+- Get language suggestions when entering a code fence language.
+
+These helpers are controlled by `vsJournal.markdownEditing.enabled` and are enabled by default.
+
 ---
 
 ### 3. Hashtag-Based Organization
@@ -464,6 +476,7 @@ Cmd+Option+P (macOS)
 | VS Journal: Preview Entry | Preview a note |
 | VS Journal: Select Journal Directory | Change storage folder |
 | VS Journal: Add Virtual Tag | Add a new virtual tag |
+| VS Journal: Insert Markdown Table | Insert a Markdown table with a chosen number of columns |
 
 ---
 
@@ -476,6 +489,7 @@ Cmd+Option+P (macOS)
 | Paste Image | Ctrl+Alt+V | Cmd+Option+V |
 | Insert File Link | Ctrl+Alt+I | Cmd+Option+I |
 | Insert Folder Link | Ctrl+Alt+Shift+I | Cmd+Option+Shift+I |
+| Insert Markdown Table | Ctrl+Alt+T | Cmd+Option+T |
 
 ---
 
@@ -494,6 +508,7 @@ Cmd+Option+P (macOS)
 | vsJournal.folderStructure | Folder structure for new entries | flat |
 | vsJournal.paste.saveLocation | Location for pasted images | structured |
 | vsJournal.internalOpenExtensions | Extensions opened inside VS Code | [".md"] |
+| vsJournal.markdownEditing.enabled | Enable Markdown editing helpers | true |
 
 Example:
 
@@ -516,7 +531,8 @@ Example:
   "vsJournal.internalOpenExtensions": [
     ".md",
     ".txt"
-  ]
+  ],
+  "vsJournal.markdownEditing.enabled": true
 }
 ```
 
