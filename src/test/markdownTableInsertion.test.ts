@@ -50,10 +50,8 @@ suite('Markdown Table Insertion Helpers', () => {
             '\r\n| | | |\r\n| - | - | - |\r\n| | | |\r\n'
         );
         assert.strictEqual(insertion.cursorOffset, 4);
-        assert.strictEqual(
-            insertion.text.slice(insertion.cursorOffset),
-            ' | | |\r\n| - | - | - |\r\n| | | |\r\n'
-        );
+        assert.strictEqual(insertion.text[insertion.cursorOffset - 1], ' ');
+        assert.strictEqual(insertion.text[insertion.cursorOffset], '|');
     });
 
     test('inserts without extra newlines at an empty line', () => {

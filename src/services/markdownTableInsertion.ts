@@ -30,7 +30,8 @@ export function createMarkdownTableInsertion(
     const after = lineText.slice(character);
     const prefix = before.trim().length > 0 ? eol : '';
     const suffix = after.trim().length > 0 ? eol : '';
-    const text = `${prefix}${template}${suffix}`;
+    const normalizedTemplate = template.replace(/\r?\n/g, eol);
+    const text = `${prefix}${normalizedTemplate}${suffix}`;
     const cursorOffset = prefix.length + 2;
     return { text, cursorOffset };
 }

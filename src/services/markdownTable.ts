@@ -172,7 +172,7 @@ export function getMarkdownTableCellIndex(
     for (let i = 0; i < cellRanges.length - 1; i++) {
         if (character > cellRanges[i].endCharacter
             && character < cellRanges[i + 1].startCharacter) {
-            return i;
+            return i + 1;
         }
     }
 
@@ -197,10 +197,19 @@ export function getMarkdownTableCellPosition(
     }
 
     const currentRanges = getMarkdownTableCellRanges(lines[lineIndex]);
-    const currentCellIndex = getMarkdownTableCellIndex(
+    let currentCellIndex = getMarkdownTableCellIndex(
         currentRanges,
         character
     );
+    if (direction === 1) {
+        for (let i = 0; i < currentRanges.length - 1; i++) {
+            if (character > currentRanges[i].endCharacter
+                && character < currentRanges[i + 1].startCharacter) {
+                currentCellIndex = i;
+                break;
+            }
+        }
+    }
     if (currentCellIndex < 0) {
         return undefined;
     }

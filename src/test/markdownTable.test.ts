@@ -195,7 +195,7 @@ suite('Markdown Table Helpers', () => {
         }
     });
 
-    test('does not assign pipe separators to the following cell', () => {
+    test('assigns the position after a cell separator to the following cell', () => {
         const line = '| a | b | |';
         const ranges = getMarkdownTableCellRanges(line);
 

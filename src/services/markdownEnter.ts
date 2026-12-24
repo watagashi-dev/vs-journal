@@ -491,16 +491,17 @@ export function getMarkdownTableEnterResult(
     }
 
     const ranges = getMarkdownTableCellRanges(line);
+    const isHeader = lineIndex === tableRange.startLine;
     const isAtLineEnd = character >= line.trimEnd().length;
+    const isLastTableRow = lineIndex === tableRange.endLine - 1;
+    if (!isHeader && isLastTableRow && isAtLineEnd) {
+        return undefined;
+    }
+
     const cellIndex = isAtLineEnd
         ? 0
         : getMarkdownTableCellIndex(ranges, character);
     if (cellIndex < 0) {
-        return undefined;
-    }
-
-    const isHeader = lineIndex === tableRange.startLine;
-    if (!isHeader && lineIndex === tableRange.endLine - 1) {
         return undefined;
     }
 

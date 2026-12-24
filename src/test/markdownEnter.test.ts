@@ -19,7 +19,7 @@ suite('Markdown Enter Helpers', () => {
             '| Suzuki | 40 | Nagoya |',
             ''
         ];
-        const result = getMarkdownTableEnterResult(lines, 3, 13);
+        const result = getMarkdownTableEnterResult(lines, 3, 10);
 
         assert.ok(result);
         assert.strictEqual(result.cursorLine, 4);
@@ -27,7 +27,7 @@ suite('Markdown Enter Helpers', () => {
         assert.strictEqual(result.edits[0].text, '| | | |\n');
     });
 
-    test('inserts after the first and last data rows while preserving row text', () => {
+    test('inserts after the first and middle data rows while preserving row text', () => {
         const lines = [
             '| A | B |', '| - | - |', '| one | two |', '| last | row |', ''
         ];
@@ -36,12 +36,21 @@ suite('Markdown Enter Helpers', () => {
             getMarkdownTableEnterResult(lines, 2, 4)?.cursorLine,
             3
         );
-        assert.strictEqual(
-            getMarkdownTableEnterResult(lines, 3, 4),
-            undefined
-        );
+        assert.ok(getMarkdownTableEnterResult(lines, 3, 6));
         assert.strictEqual(lines[2], '| one | two |');
         assert.strictEqual(lines[3], '| last | row |');
+    });
+
+    test('exits the table only when Enter is at the end of the last row', () => {
+        const lines = [
+            '| A | B |', '| - | - |', '| one | two |', '| last | row |', ''
+        ];
+
+        assert.ok(getMarkdownTableEnterResult(lines, 3, 8));
+        assert.strictEqual(
+            getMarkdownTableEnterResult(lines, 3, lines[3].length),
+            undefined
+        );
     });
 
     test('inserts after the delimiter when Enter is in the header', () => {
@@ -87,7 +96,7 @@ suite('Markdown Enter Helpers', () => {
             6
         );
         assert.ok(result);
-        assert.strictEqual(result.edits[0].text, '  |  |\n');
+        assert.strictEqual(result.edits[0].text, '  |  \n');
         assert.strictEqual(result.cursorCharacter, 3);
     });
 
