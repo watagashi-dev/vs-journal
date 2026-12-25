@@ -1,6 +1,6 @@
 # Change Log
 
-## [0.8.0] - 2026-12-xx
+## [0.8.0] - 2026-12-25
 
 ### Added
 - Add Markdown editing helpers for continuing and managing lists and block quotes with Enter and Tab.
